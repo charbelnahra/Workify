@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -52,18 +51,12 @@ function isUniqueConstraintError(error: unknown): boolean {
 // GET: LIST PROJECT MEMBERS
 // ==========================================
 
-export async function GET(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function GET(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -97,7 +90,7 @@ export async function GET(
     if (!project) {
       return NextResponse.json(
         { message: "Project not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -110,7 +103,7 @@ export async function GET(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -119,18 +112,12 @@ export async function GET(
 // POST: ADD MEMBER (OWNER ONLY)
 // ==========================================
 
-export async function POST(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function POST(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -144,7 +131,7 @@ export async function POST(
           message: "Invalid email address",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -161,7 +148,7 @@ export async function POST(
         {
           message: "Project not found or you are not the owner",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -177,7 +164,7 @@ export async function POST(
         {
           message: "No registered user found with this email",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -185,7 +172,7 @@ export async function POST(
     if (userToAdd.id === userId) {
       return NextResponse.json(
         { message: "You are already the project owner" },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
@@ -202,7 +189,7 @@ export async function POST(
     if (existingMember) {
       return NextResponse.json(
         { message: "User is already a project member" },
-        { status: 409 }
+        { status: 409 },
       );
     }
 
@@ -254,13 +241,13 @@ export async function POST(
           message: "Member added successfully",
           member,
         },
-        { status: 201 }
+        { status: 201 },
       );
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         return NextResponse.json(
           { message: "User is already a project member" },
-          { status: 409 }
+          { status: 409 },
         );
       }
 
@@ -271,7 +258,7 @@ export async function POST(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -280,18 +267,12 @@ export async function POST(
 // DELETE: REMOVE MEMBER (OWNER ONLY)
 // ==========================================
 
-export async function DELETE(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -305,7 +286,7 @@ export async function DELETE(
           message: "Invalid member ID",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -322,7 +303,7 @@ export async function DELETE(
         {
           message: "Project not found or you are not the owner",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -341,7 +322,7 @@ export async function DELETE(
     if (!member) {
       return NextResponse.json(
         { message: "Member not found in this project" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -349,7 +330,7 @@ export async function DELETE(
     if (member.role === "OWNER" || memberId === userId) {
       return NextResponse.json(
         { message: "The project owner cannot be removed" },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -365,7 +346,7 @@ export async function DELETE(
     if (result.count === 0) {
       return NextResponse.json(
         { message: "Member is no longer in this project" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -387,7 +368,7 @@ export async function DELETE(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

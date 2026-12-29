@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -6,12 +5,12 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json(
         { message: "Unauthorized. Please log in." },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
@@ -26,10 +25,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!user) {
-      return NextResponse.json(
-        { message: "User not found" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "User not found" }, { status: 401 });
     }
 
     return NextResponse.json({
@@ -41,7 +37,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -5,7 +5,7 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json(
@@ -14,71 +14,147 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Include projects owned by the user or shared with them.
     const projects = await prisma.project.findMany({
       where: {
-        members: {
-          some: { userId },
-        },
+        OR: [
+          { ownerId: userId },
+          {
+            members: {
+              some: { userId },
+            },
+          },
+        ],
       },
       select: {
         id: true,
         name: true,
-        tasks: {
-          select: {
-            id: true,
-            status: true,
-            dueDate: true,
-            priority: true,
-          },
-        },
       },
       orderBy: {
         createdAt: "desc",
       },
     });
 
-    const tasks = projects.flatMap((project) => project.tasks);
+    const projectIds = projects.map((project) => project.id);
     const now = new Date();
 
-    const totalTasks = tasks.length;
-    const completedTasks = tasks.filter(
-      (task) => task.status === "DONE",
-    ).length;
-    const inProgressTasks = tasks.filter(
-      (task) => task.status === "IN_PROGRESS",
-    ).length;
-    const pendingTasks = tasks.filter((task) => task.status === "TODO").length;
+    // Avoid unnecessary task queries when the user has no projects.
+    if (projectIds.length === 0) {
+      return NextResponse.json({
+        analytics: {
+          totalProjects: 0,
+          totalTasks: 0,
+          completedTasks: 0,
+          inProgressTasks: 0,
+          pendingTasks: 0,
+          overdueTasks: 0,
+          completionRate: 0,
+          priorityCounts: {
+            LOW: 0,
+            MEDIUM: 0,
+            HIGH: 0,
+            URGENT: 0,
+          },
+          projectProgress: [],
+        },
+      });
+    }
 
-    const overdueTasks = tasks.filter(
-      (task) =>
-        task.status !== "DONE" && task.dueDate !== null && task.dueDate < now,
-    ).length;
+    // Fetch aggregated task statistics.
+    const [statusCounts, priorityGroups, projectStatusGroups, overdueTasks] =
+      await Promise.all([
+        prisma.task.groupBy({
+          by: ["status"],
+          where: {
+            projectId: { in: projectIds },
+          },
+          _count: {
+            _all: true,
+          },
+        }),
+
+        prisma.task.groupBy({
+          by: ["priority"],
+          where: {
+            projectId: { in: projectIds },
+          },
+          _count: {
+            _all: true,
+          },
+        }),
+
+        prisma.task.groupBy({
+          by: ["projectId", "status"],
+          where: {
+            projectId: { in: projectIds },
+          },
+          _count: {
+            _all: true,
+          },
+        }),
+
+        prisma.task.count({
+          where: {
+            projectId: { in: projectIds },
+            status: { not: "DONE" },
+            dueDate: {
+              not: null,
+              lt: now,
+            },
+          },
+        }),
+      ]);
+
+    const getStatusCount = (status: "TODO" | "IN_PROGRESS" | "DONE") =>
+      statusCounts.find((item) => item.status === status)?._count._all ?? 0;
+
+    const completedTasks = getStatusCount("DONE");
+    const inProgressTasks = getStatusCount("IN_PROGRESS");
+    const pendingTasks = getStatusCount("TODO");
+
+    const totalTasks = completedTasks + inProgressTasks + pendingTasks;
 
     const completionRate =
       totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
 
     const priorityCounts = {
-      LOW: tasks.filter((task) => task.priority === "LOW").length,
-      MEDIUM: tasks.filter((task) => task.priority === "MEDIUM").length,
-      HIGH: tasks.filter((task) => task.priority === "HIGH").length,
-      URGENT: tasks.filter((task) => task.priority === "URGENT").length,
+      LOW:
+        priorityGroups.find((item) => item.priority === "LOW")?._count._all ??
+        0,
+      MEDIUM:
+        priorityGroups.find((item) => item.priority === "MEDIUM")?._count
+          ._all ?? 0,
+      HIGH:
+        priorityGroups.find((item) => item.priority === "HIGH")?._count._all ??
+        0,
+      URGENT:
+        priorityGroups.find((item) => item.priority === "URGENT")?._count
+          ._all ?? 0,
     };
 
+    // Calculate progress separately for each project.
     const projectProgress = projects.map((project) => {
-      const projectTasks = project.tasks;
-      const completed = projectTasks.filter(
-        (task) => task.status === "DONE",
-      ).length;
+      const groups = projectStatusGroups.filter(
+        (item) => item.projectId === project.id,
+      );
+
+      const projectCompleted =
+        groups.find((item) => item.status === "DONE")?._count._all ?? 0;
+
+      const projectTotal = groups.reduce(
+        (total, item) => total + item._count._all,
+        0,
+      );
 
       return {
         id: project.id,
         name: project.name,
-        totalTasks: projectTasks.length,
-        completedTasks: completed,
+        totalTasks: projectTotal,
+        completedTasks: projectCompleted,
         completionRate:
-          projectTasks.length === 0
+          projectTotal === 0
             ? 0
-            : Math.round((completed / projectTasks.length) * 100),
+            : Math.round((projectCompleted / projectTotal) * 100),
       };
     });
 

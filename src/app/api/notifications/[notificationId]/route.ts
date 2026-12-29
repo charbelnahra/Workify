@@ -1,5 +1,6 @@
-
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUserId } from "@/lib/auth";
 
@@ -9,89 +10,89 @@ type RouteContext = {
   }>;
 };
 
-export async function PATCH(
-  request: NextRequest,
-  context: RouteContext
-) {
+const notificationIdSchema = z.string().uuid();
+
+export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { notificationId } = await context.params;
 
-    const notification = await prisma.notification.findFirst({
+    const validation = notificationIdSchema.safeParse(notificationId);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        { message: "Invalid notification ID" },
+        { status: 400 },
+      );
+    }
+
+    const result = await prisma.notification.updateMany({
       where: {
         id: notificationId,
         recipientId: userId,
       },
+      data: {
+        isRead: true,
+      },
     });
 
-    if (!notification) {
+    if (result.count === 0) {
       return NextResponse.json(
         { message: "Notification not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
-    const updatedNotification = await prisma.notification.update({
-      where: { id: notificationId },
-      data: { isRead: true },
-    });
-
     return NextResponse.json({
       message: "Notification marked as read",
-      notification: updatedNotification,
     });
   } catch (error) {
     console.error("Mark notification as read error:", error);
 
     return NextResponse.json(
       { message: "Failed to update notification" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
-
-export async function DELETE(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { notificationId } = await context.params;
 
-    const notification = await prisma.notification.findFirst({
+    const validation = notificationIdSchema.safeParse(notificationId);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        { message: "Invalid notification ID" },
+        { status: 400 },
+      );
+    }
+
+    const result = await prisma.notification.deleteMany({
       where: {
         id: notificationId,
         recipientId: userId,
       },
     });
 
-    if (!notification) {
+    if (result.count === 0) {
       return NextResponse.json(
         { message: "Notification not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
-
-    await prisma.notification.delete({
-      where: { id: notificationId },
-    });
 
     return NextResponse.json({
       message: "Notification deleted successfully",
@@ -101,8 +102,7 @@ export async function DELETE(
 
     return NextResponse.json(
       { message: "Failed to delete notification" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
-

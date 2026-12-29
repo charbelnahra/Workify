@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -44,7 +43,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen bg-[#F5F6FA]">
+    <main className="flex min-h-screen bg-[#F5F6FA] transition-colors duration-200 dark:bg-slate-950">
       {/* Left branding section */}
       <section className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#202C45] p-12 text-white lg:flex">
         <div className="relative z-10 flex items-center gap-3">
@@ -57,9 +56,7 @@ export default function LoginPage() {
               priority
             />
           </div>
-          <span className="text-2xl font-bold tracking-tight">
-            Workify
-          </span>
+          <span className="text-2xl font-bold tracking-tight">Workify</span>
         </div>
 
         <div className="relative z-10 max-w-lg">
@@ -72,8 +69,8 @@ export default function LoginPage() {
           </h1>
 
           <p className="mt-6 text-lg leading-8 text-slate-300">
-            Plan projects, organize tasks, and collaborate with your
-            team — all in one place.
+            Plan projects, organize tasks, and collaborate with your team — all
+            in one place.
           </p>
         </div>
 
@@ -99,16 +96,16 @@ export default function LoginPage() {
                 priority
               />
             </div>
-            <span className="text-2xl font-bold text-[#202C45]">
+            <span className="text-2xl font-bold text-[#202C45] dark:text-slate-100">
               Workify
             </span>
           </div>
 
           <div className="mb-8">
-            <h2 className="text-3xl font-bold tracking-tight text-[#202C45]">
+            <h2 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
               Welcome back
             </h2>
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Sign in to continue to your workspace.
             </p>
           </div>
@@ -117,7 +114,7 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-2 block text-sm font-semibold text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300"
               >
                 Email address
               </label>
@@ -130,7 +127,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
               />
             </div>
 
@@ -138,7 +135,7 @@ export default function LoginPage() {
               <div className="mb-2 flex items-center justify-between">
                 <label
                   htmlFor="password"
-                  className="block text-sm font-semibold text-slate-700"
+                  className="block text-sm font-semibold text-slate-700 dark:text-slate-300"
                 >
                   Password
                 </label>
@@ -153,13 +150,13 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 pr-20 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 pr-20 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
@@ -167,7 +164,7 @@ export default function LoginPage() {
             </div>
 
             {message && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-400">
                 {message}
               </div>
             )}
@@ -181,11 +178,11 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p className="mt-8 text-center text-sm text-slate-500">
+          <p className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
             Don&apos;t have an account?{" "}
             <Link
               href="/register"
-              className="font-semibold text-indigo-600 hover:text-indigo-700"
+              className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
             >
               Create an account
             </Link>

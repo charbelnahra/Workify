@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -20,24 +19,18 @@ type RouteContext = {
 };
 
 // PATCH: Edit your own comment
-export async function PATCH(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { commentId } = await context.params;
 
     const validation = updateCommentSchema.safeParse(
-      await request.json().catch(() => null)
+      await request.json().catch(() => null),
     );
 
     if (!validation.success) {
@@ -46,7 +39,7 @@ export async function PATCH(
           message: "Validation failed",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -67,7 +60,7 @@ export async function PATCH(
     if (!existingComment) {
       return NextResponse.json(
         { message: "Comment not found or you cannot edit it" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -96,24 +89,18 @@ export async function PATCH(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 // DELETE: Delete your own comment
-export async function DELETE(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { commentId } = await context.params;
@@ -135,7 +122,7 @@ export async function DELETE(
     if (!existingComment) {
       return NextResponse.json(
         { message: "Comment not found or you cannot delete it" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -151,7 +138,7 @@ export async function DELETE(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

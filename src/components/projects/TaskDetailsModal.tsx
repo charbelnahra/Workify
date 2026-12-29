@@ -22,6 +22,10 @@ import {
   UserRound,
   X,
   Activity,
+  GitBranch,
+  Link2,
+  Unlink,
+  AlertTriangle,
 } from "lucide-react";
 
 import { useWebSocket } from "@/components/providers/WebSocketProvider";
@@ -53,7 +57,9 @@ type Task = {
   description: string | null;
   status: "TODO" | "IN_PROGRESS" | "DONE";
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  parentTaskId: string | null;
   dueDate: string | null;
+  startDate: string | null;
   createdAt: string;
   assignee: User | null;
   creator: User;
@@ -87,6 +93,59 @@ type TaskActivity = {
   details: Record<string, unknown> | null;
   createdAt: string;
   user: User | null;
+};
+
+type Subtask = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: "TODO" | "IN_PROGRESS" | "DONE";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  dueDate: string | null;
+  assigneeId: string | null;
+  assignee: User | null;
+  creator: User;
+  position: number;
+};
+
+type ChecklistItem = {
+  id: string;
+  title: string;
+  isCompleted: boolean;
+  position: number;
+};
+
+type DependencyTask = {
+  id: string;
+  title: string;
+  status: "TODO" | "IN_PROGRESS" | "DONE";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  dueDate: string | null;
+};
+
+type TaskDependency = {
+  id: string;
+  taskId: string;
+  dependsOnTaskId: string;
+  dependsOn: DependencyTask & {
+    assignee: {
+      id: string;
+      name: string;
+      email: string;
+    } | null;
+  };
+};
+
+type TaskDependent = {
+  id: string;
+  taskId: string;
+  dependsOnTaskId: string;
+  task: DependencyTask;
+};
+type Progress = {
+  total: number;
+  completed: number;
+  percentage: number;
 };
 
 const priorityStyles: Record<string, string> = {
@@ -158,6 +217,8 @@ export default function TaskDetailsModal({
   const [editAssigneeId, setEditAssigneeId] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
 
+  const [startDateInput, setStartDateInput] = useState("");
+
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -177,6 +238,47 @@ export default function TaskDetailsModal({
   const [activityError, setActivityError] = useState("");
   const [activeTab, setActiveTab] = useState<"details" | "activity">("details");
 
+  // Task dependencies
+  const [dependencies, setDependencies] = useState<TaskDependency[]>([]);
+  const [dependents, setDependents] = useState<TaskDependent[]>([]);
+  const [availableTasks, setAvailableTasks] = useState<DependencyTask[]>([]);
+  const [isBlocked, setIsBlocked] = useState(false);
+
+  const [selectedDependencyId, setSelectedDependencyId] = useState("");
+  const [dependencyLoading, setDependencyLoading] = useState(false);
+  const [dependencyError, setDependencyError] = useState("");
+  const [dependencySuccess, setDependencySuccess] = useState("");
+  const [removingDependencyId, setRemovingDependencyId] = useState("");
+
+  // Subtasks
+  const [subtasks, setSubtasks] = useState<Subtask[]>([]);
+  const [subtaskProgress, setSubtaskProgress] = useState<Progress>({
+    total: 0,
+    completed: 0,
+    percentage: 0,
+  });
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
+  const [newSubtaskAssignee, setNewSubtaskAssignee] = useState("");
+  const [subtaskLoading, setSubtaskLoading] = useState(false);
+  const [subtaskError, setSubtaskError] = useState("");
+  const [editingSubtaskId, setEditingSubtaskId] = useState("");
+  const [editingSubtaskTitle, setEditingSubtaskTitle] = useState("");
+  const [deletingSubtaskId, setDeletingSubtaskId] = useState("");
+
+  // Checklist
+  const [checklistItems, setChecklistItems] = useState<ChecklistItem[]>([]);
+  const [checklistProgress, setChecklistProgress] = useState<Progress>({
+    total: 0,
+    completed: 0,
+    percentage: 0,
+  });
+  const [newChecklistTitle, setNewChecklistTitle] = useState("");
+  const [checklistLoading, setChecklistLoading] = useState(false);
+  const [checklistError, setChecklistError] = useState("");
+  const [editingChecklistId, setEditingChecklistId] = useState("");
+  const [editingChecklistTitle, setEditingChecklistTitle] = useState("");
+  const [deletingChecklistId, setDeletingChecklistId] = useState("");
+
   function populateEditForm(currentTask: Task) {
     setEditTitle(currentTask.title);
     setEditDescription(currentTask.description || "");
@@ -189,6 +291,17 @@ export default function TaskDetailsModal({
         ? new Date(
             new Date(currentTask.dueDate).getTime() -
               new Date(currentTask.dueDate).getTimezoneOffset() * 60000,
+          )
+            .toISOString()
+            .slice(0, 16)
+        : "",
+    );
+
+    setStartDateInput(
+      currentTask.startDate
+        ? new Date(
+            new Date(currentTask.startDate).getTime() -
+              new Date(currentTask.startDate).getTimezoneOffset() * 60000,
           )
             .toISOString()
             .slice(0, 16)
@@ -237,6 +350,131 @@ export default function TaskDetailsModal({
       console.error("Failed to refresh attachments:", err);
     }
   }
+
+  async function refreshSubtasks() {
+    try {
+      const response = await fetch(`/api/tasks/${taskId}/subtasks`, {
+        credentials: "include",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load subtasks.");
+      }
+
+      setSubtasks(data.subtasks || []);
+      setSubtaskProgress(
+        data.progress || { total: 0, completed: 0, percentage: 0 },
+      );
+      setSubtaskError("");
+    } catch (err) {
+      setSubtaskError(
+        err instanceof Error ? err.message : "Could not load subtasks.",
+      );
+    }
+  }
+
+  async function refreshChecklist() {
+    try {
+      const response = await fetch(`/api/tasks/${taskId}/checklist`, {
+        credentials: "include",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to load checklist.");
+      }
+
+      setChecklistItems(data.items || []);
+      setChecklistProgress(
+        data.progress || { total: 0, completed: 0, percentage: 0 },
+      );
+      setChecklistError("");
+    } catch (err) {
+      setChecklistError(
+        err instanceof Error ? err.message : "Could not load checklist.",
+      );
+    }
+  }
+
+  const refreshDependencies = async () => {
+    try {
+      const response = await fetch(`/api/tasks/${taskId}/dependencies`, {
+        credentials: "include",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load dependencies.");
+      }
+
+      setDependencies(data.dependencies || []);
+      setDependents(data.dependents || []);
+      setAvailableTasks(data.availableTasks || []);
+      setIsBlocked(Boolean(data.isBlocked));
+      setDependencyError("");
+    } catch (error) {
+      console.error("Refresh dependencies error:", error);
+      setDependencyError(
+        error instanceof Error
+          ? error.message
+          : "Could not load task dependencies.",
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (!taskId) return;
+
+    refreshChecklist();
+
+    if (task?.parentTaskId) {
+      setSubtasks([]);
+      setSubtaskProgress({
+        total: 0,
+        completed: 0,
+        percentage: 0,
+      });
+      return;
+    }
+
+    refreshSubtasks();
+  }, [taskId, task?.parentTaskId]);
+
+  useEffect(() => {
+    if (!lastEvent) return;
+
+    if (
+      (lastEvent.type === "TASK_DEPENDENCY_ADDED" ||
+        lastEvent.type === "TASK_DEPENDENCY_REMOVED") &&
+      (lastEvent.taskId === taskId || lastEvent.dependsOnTaskId === taskId)
+    ) {
+      refreshDependencies();
+    }
+
+    if (
+      ["SUBTASK_CREATED", "SUBTASK_UPDATED", "SUBTASK_DELETED"].includes(
+        lastEvent.type,
+      ) &&
+      lastEvent.parentTaskId === taskId
+    ) {
+      refreshSubtasks();
+    }
+
+    if (
+      [
+        "CHECKLIST_ITEM_CREATED",
+        "CHECKLIST_ITEM_UPDATED",
+        "CHECKLIST_ITEM_DELETED",
+      ].includes(lastEvent.type) &&
+      lastEvent.taskId === taskId
+    ) {
+      refreshChecklist();
+    }
+  }, [lastEvent, taskId]);
 
   useEffect(() => {
     let active = true;
@@ -687,6 +925,150 @@ export default function TaskDetailsModal({
     }
   }
 
+  const handleAddDependency = async () => {
+    if (!selectedDependencyId) {
+      setDependencyError("Please select a task first.");
+      return;
+    }
+
+    setDependencyLoading(true);
+    setDependencyError("");
+    setDependencySuccess("");
+
+    try {
+      const response = await fetch(`/api/tasks/${taskId}/dependencies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          dependsOnTaskId: selectedDependencyId,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to add dependency.");
+      }
+
+      setSelectedDependencyId("");
+      setDependencySuccess("Dependency added successfully.");
+      await refreshDependencies();
+    } catch (error) {
+      setDependencyError(
+        error instanceof Error ? error.message : "Failed to add dependency.",
+      );
+    } finally {
+      setDependencyLoading(false);
+    }
+  };
+
+  const handleRemoveDependency = async (dependsOnTaskId: string) => {
+    setRemovingDependencyId(dependsOnTaskId);
+    setDependencyError("");
+    setDependencySuccess("");
+
+    try {
+      const response = await fetch(`/api/tasks/${taskId}/dependencies`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ dependsOnTaskId }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to remove dependency.");
+      }
+
+      setDependencySuccess("Dependency removed successfully.");
+      await refreshDependencies();
+    } catch (error) {
+      setDependencyError(
+        error instanceof Error ? error.message : "Failed to remove dependency.",
+      );
+    } finally {
+      setRemovingDependencyId("");
+    }
+  };
+
+  const handleUpdateSubtask = async (
+    subtaskId: string,
+    updates: {
+      title?: string;
+      status?: "TODO" | "IN_PROGRESS" | "DONE";
+      assigneeId?: string | null;
+    },
+  ) => {
+    try {
+      setSubtaskLoading(true);
+      setSubtaskError("");
+
+      const response = await fetch(
+        `/api/tasks/${taskId}/subtasks/${subtaskId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify(updates),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to update subtask.",
+        );
+      }
+
+      await refreshSubtasks();
+
+      setEditingSubtaskId("");
+      setEditingSubtaskTitle("");
+    } catch (error) {
+      setSubtaskError(
+        error instanceof Error ? error.message : "Failed to update subtask.",
+      );
+    } finally {
+      setSubtaskLoading(false);
+    }
+  };
+
+  const handleDeleteSubtask = async (subtaskId: string) => {
+    try {
+      setDeletingSubtaskId(subtaskId);
+      setSubtaskError("");
+
+      const response = await fetch(
+        `/api/tasks/${taskId}/subtasks/${subtaskId}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to delete subtask.",
+        );
+      }
+
+      await refreshSubtasks();
+    } catch (error) {
+      setSubtaskError(
+        error instanceof Error ? error.message : "Failed to delete subtask.",
+      );
+    } finally {
+      setDeletingSubtaskId("");
+    }
+  };
+
   async function handleDeleteAttachment(attachmentId: string) {
     setDeletingAttachmentId(attachmentId);
     setAttachmentError("");
@@ -724,6 +1106,49 @@ export default function TaskDetailsModal({
     }
   }
 
+  const handleCreateSubtask = async () => {
+    if (!newSubtaskTitle.trim()) {
+      setSubtaskError("Please enter a subtask title.");
+      return;
+    }
+
+    try {
+      setSubtaskLoading(true);
+      setSubtaskError("");
+
+      const response = await fetch(`/api/tasks/${taskId}/subtasks`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          title: newSubtaskTitle.trim(),
+          assigneeId: newSubtaskAssignee || null,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to create subtask.",
+        );
+      }
+
+      setNewSubtaskTitle("");
+      setNewSubtaskAssignee("");
+
+      await refreshSubtasks();
+    } catch (error) {
+      setSubtaskError(
+        error instanceof Error ? error.message : "Failed to create subtask.",
+      );
+    } finally {
+      setSubtaskLoading(false);
+    }
+  };
+
   async function handleSaveTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -746,6 +1171,7 @@ export default function TaskDetailsModal({
       status: editStatus,
       priority: editPriority,
       assignee: members.find((member) => member.id === editAssigneeId) || null,
+      startDate: startDateInput ? new Date(startDateInput).toISOString() : null,
       dueDate: editDueDate ? new Date(editDueDate).toISOString() : null,
     };
 
@@ -766,6 +1192,7 @@ export default function TaskDetailsModal({
           status: updatedTask.status,
           priority: updatedTask.priority,
           assigneeId: editAssigneeId || null,
+          startDate: updatedTask.startDate,
           dueDate: updatedTask.dueDate,
         }),
       });
@@ -831,6 +1258,48 @@ export default function TaskDetailsModal({
       setDeleting(false);
     }
   }
+
+  const handleCreateChecklistItem = async () => {
+    if (!newChecklistTitle.trim()) {
+      setChecklistError("Please enter a checklist item title.");
+      return;
+    }
+
+    try {
+      setChecklistLoading(true);
+      setChecklistError("");
+
+      const response = await fetch(`/api/tasks/${taskId}/checklist`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify({
+          title: newChecklistTitle.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to create checklist item.",
+        );
+      }
+
+      setNewChecklistTitle("");
+      await refreshChecklist();
+    } catch (error) {
+      setChecklistError(
+        error instanceof Error
+          ? error.message
+          : "Failed to create checklist item.",
+      );
+    } finally {
+      setChecklistLoading(false);
+    }
+  };
 
   async function handleAddComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -924,6 +1393,46 @@ export default function TaskDetailsModal({
     }
   }
 
+  const handleUpdateChecklistItem = async (
+    itemId: string,
+    updates: { title?: string; isCompleted?: boolean },
+  ) => {
+    try {
+      setChecklistLoading(true);
+      setChecklistError("");
+
+      const response = await fetch(`/api/tasks/${taskId}/checklist/${itemId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
+        body: JSON.stringify(updates),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to update checklist item.",
+        );
+      }
+
+      await refreshChecklist();
+
+      setEditingChecklistId("");
+      setEditingChecklistTitle("");
+    } catch (error) {
+      setChecklistError(
+        error instanceof Error
+          ? error.message
+          : "Failed to update checklist item.",
+      );
+    } finally {
+      setChecklistLoading(false);
+    }
+  };
+
   async function handleAssignLabel() {
     if (!selectedLabelId) return;
 
@@ -1001,6 +1510,36 @@ export default function TaskDetailsModal({
     }
   }
 
+  const handleDeleteChecklistItem = async (itemId: string) => {
+    try {
+      setDeletingChecklistId(itemId);
+      setChecklistError("");
+
+      const response = await fetch(`/api/tasks/${taskId}/checklist/${itemId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to delete checklist item.",
+        );
+      }
+
+      await refreshChecklist();
+    } catch (error) {
+      setChecklistError(
+        error instanceof Error
+          ? error.message
+          : "Failed to delete checklist item.",
+      );
+    } finally {
+      setDeletingChecklistId("");
+    }
+  };
+
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -1019,13 +1558,19 @@ export default function TaskDetailsModal({
     };
   }, [onClose, attachmentToDelete]);
 
+  useEffect(() => {
+    if (!taskId) return;
+
+    refreshDependencies();
+  }, [taskId]);
+
   const availableLabels = labels.filter(
     (label) => !taskLabels.some((assigned) => assigned.id === label.id),
   );
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6"
+      className="task-details-modal fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -1447,6 +1992,580 @@ export default function TaskDetailsModal({
                     )}
                   </section>
 
+                  {/* Task Dependencies */}
+                  <section className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <GitBranch className="h-5 w-5 text-indigo-600" />
+                      <h3 className="text-lg font-semibold text-slate-900">
+                        Task Dependencies
+                      </h3>
+                    </div>
+
+                    {isBlocked && (
+                      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                        <div>
+                          <p className="text-sm font-semibold text-amber-800">
+                            This task is blocked
+                          </p>
+                          <p className="mt-1 text-sm text-amber-700">
+                            Complete the required tasks before proceeding.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Add dependency */}
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                      <select
+                        value={selectedDependencyId}
+                        onChange={(e) =>
+                          setSelectedDependencyId(e.target.value)
+                        }
+                        disabled={dependencyLoading}
+                        className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-500"
+                      >
+                        <option value="">
+                          Select a task this task depends on...
+                        </option>
+
+                        {availableTasks
+                          .filter(
+                            (availableTask) =>
+                              !dependencies.some(
+                                (dependency) =>
+                                  dependency.dependsOnTaskId ===
+                                  availableTask.id,
+                              ),
+                          )
+                          .map((availableTask) => (
+                            <option
+                              key={availableTask.id}
+                              value={availableTask.id}
+                            >
+                              {availableTask.title}
+                            </option>
+                          ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={handleAddDependency}
+                        disabled={!selectedDependencyId || dependencyLoading}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {dependencyLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Plus className="h-4 w-4" />
+                        )}
+                        Add dependency
+                      </button>
+                    </div>
+
+                    {dependencyError && (
+                      <p className="text-sm text-red-600">{dependencyError}</p>
+                    )}
+
+                    {dependencySuccess && (
+                      <p className="text-sm text-emerald-600">
+                        {dependencySuccess}
+                      </p>
+                    )}
+
+                    {/* Tasks this task depends on */}
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-semibold text-slate-700">
+                        Blocked by ({dependencies.length})
+                      </h4>
+
+                      {dependencies.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                          This task has no dependencies.
+                        </p>
+                      ) : (
+                        dependencies.map((dependency) => (
+                          <div
+                            key={dependency.id}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <Link2 className="h-4 w-4 shrink-0 text-slate-400" />
+
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-slate-800">
+                                  {dependency.dependsOn.title}
+                                </p>
+
+                                <span
+                                  className={`mt-1 inline-block rounded-full px-2 py-1 text-xs font-medium ${
+                                    dependency.dependsOn.status === "DONE"
+                                      ? "bg-emerald-100 text-emerald-700"
+                                      : dependency.dependsOn.status ===
+                                          "IN_PROGRESS"
+                                        ? "bg-blue-100 text-blue-700"
+                                        : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {dependency.dependsOn.status.replace(
+                                    "_",
+                                    " ",
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleRemoveDependency(
+                                  dependency.dependsOnTaskId,
+                                )
+                              }
+                              disabled={
+                                removingDependencyId ===
+                                dependency.dependsOnTaskId
+                              }
+                              className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                              title="Remove dependency"
+                            >
+                              {removingDependencyId ===
+                              dependency.dependsOnTaskId ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Unlink className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Tasks blocked by this task */}
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-semibold text-slate-700">
+                        Blocking ({dependents.length})
+                      </h4>
+
+                      {dependents.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-500">
+                          No other tasks depend on this task.
+                        </p>
+                      ) : (
+                        dependents.map((dependent) => (
+                          <div
+                            key={dependent.id}
+                            className="flex items-center gap-3 rounded-xl border border-slate-200 p-4"
+                          >
+                            <GitBranch className="h-4 w-4 shrink-0 text-slate-400" />
+
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-slate-800">
+                                {dependent.task.title}
+                              </p>
+                              <p className="mt-1 text-xs text-slate-500">
+                                {dependent.task.status.replace("_", " ")}
+                              </p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </section>
+
+                  {/* SUBTASKS */}
+
+                  {!task?.parentTaskId && (
+                    <section className="rounded-xl border border-slate-100 p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
+                            <CheckCircle2 className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <h3 className="text-base font-bold text-slate-900">
+                              Subtasks
+                            </h3>
+                            <p className="mt-1 text-xs text-slate-500">
+                              Break this task into smaller steps.
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="text-sm font-semibold text-indigo-600">
+                          {subtaskProgress.completed}/{subtaskProgress.total}
+                        </span>
+                      </div>
+
+                      <div className="mt-4">
+                        <div className="mb-2 flex justify-between text-xs text-slate-500">
+                          <span>Completion progress</span>
+                          <span>{subtaskProgress.percentage}%</span>
+                        </div>
+                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-indigo-600 transition-all"
+                            style={{ width: `${subtaskProgress.percentage}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {subtaskError && (
+                        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+                          {subtaskError}
+                        </p>
+                      )}
+
+                      <div className="mt-4 space-y-3">
+                        {subtasks.map((subtask) => (
+                          <div
+                            key={subtask.id}
+                            className="rounded-xl border border-slate-100 p-3"
+                          >
+                            <div className="flex items-start gap-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateSubtask(subtask.id, {
+                                    status:
+                                      subtask.status === "DONE"
+                                        ? "TODO"
+                                        : "DONE",
+                                  })
+                                }
+                                aria-label={
+                                  subtask.status === "DONE"
+                                    ? "Mark subtask incomplete"
+                                    : "Mark subtask complete"
+                                }
+                                className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                                  subtask.status === "DONE"
+                                    ? "border-green-500 bg-green-500 text-white"
+                                    : "border-slate-300 text-transparent hover:border-indigo-500"
+                                }`}
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                              </button>
+
+                              <div className="min-w-0 flex-1">
+                                {editingSubtaskId === subtask.id ? (
+                                  <form
+                                    onSubmit={(event) => {
+                                      event.preventDefault();
+                                      handleUpdateSubtask(subtask.id, {
+                                        title: editingSubtaskTitle.trim(),
+                                      });
+                                    }}
+                                    className="flex gap-2"
+                                  >
+                                    <input
+                                      value={editingSubtaskTitle}
+                                      onChange={(event) =>
+                                        setEditingSubtaskTitle(
+                                          event.target.value,
+                                        )
+                                      }
+                                      maxLength={200}
+                                      required
+                                      autoFocus
+                                      className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                                    />
+                                    <button
+                                      type="submit"
+                                      className="text-xs font-semibold text-indigo-600"
+                                    >
+                                      Save
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingSubtaskId("")}
+                                      className="text-xs text-slate-400"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </form>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingSubtaskId(subtask.id);
+                                      setEditingSubtaskTitle(subtask.title);
+                                    }}
+                                    className={`text-left text-sm font-semibold ${
+                                      subtask.status === "DONE"
+                                        ? "text-slate-400 line-through"
+                                        : "text-slate-800"
+                                    }`}
+                                  >
+                                    {subtask.title}
+                                  </button>
+                                )}
+
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  <select
+                                    value={subtask.assigneeId || ""}
+                                    onChange={(event) =>
+                                      handleUpdateSubtask(subtask.id, {
+                                        assigneeId: event.target.value || null,
+                                      })
+                                    }
+                                    className="max-w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"
+                                    aria-label={`Assignee for ${subtask.title}`}
+                                  >
+                                    <option value="">Unassigned</option>
+                                    {members.map((member) => (
+                                      <option key={member.id} value={member.id}>
+                                        {member.name}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  <span className="text-xs text-slate-400">
+                                    {statusLabels[subtask.status]}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={deletingSubtaskId === subtask.id}
+                                onClick={() => handleDeleteSubtask(subtask.id)}
+                                aria-label={`Delete ${subtask.title}`}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                              >
+                                {deletingSubtaskId === subtask.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {subtasks.length === 0 && (
+                          <p className="py-4 text-center text-sm text-slate-400">
+                            No subtasks yet.
+                          </p>
+                        )}
+                      </div>
+
+                      <form
+                        onSubmit={handleCreateSubtask}
+                        className="mt-4 space-y-3"
+                      >
+                        <input
+                          value={newSubtaskTitle}
+                          onChange={(event) =>
+                            setNewSubtaskTitle(event.target.value)
+                          }
+                          placeholder="Add a subtask..."
+                          maxLength={200}
+                          required
+                          className={inputClass}
+                        />
+
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <select
+                            value={newSubtaskAssignee}
+                            onChange={(event) =>
+                              setNewSubtaskAssignee(event.target.value)
+                            }
+                            className={`${inputClass} flex-1`}
+                          >
+                            <option value="">Unassigned</option>
+                            {members.map((member) => (
+                              <option key={member.id} value={member.id}>
+                                {member.name}
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="submit"
+                            disabled={subtaskLoading || !newSubtaskTitle.trim()}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                          >
+                            {subtaskLoading ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Plus className="h-4 w-4" />
+                            )}
+                            Add subtask
+                          </button>
+                        </div>
+                      </form>
+                    </section>
+                  )}
+
+                  {/* CHECKLIST */}
+                  <section className="rounded-xl border border-slate-100 p-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-lg bg-green-50 p-2 text-green-600">
+                          <CheckCircle2 className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-base font-bold text-slate-900">
+                            Checklist
+                          </h3>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Track individual steps within this task.
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="text-sm font-semibold text-green-600">
+                        {checklistProgress.completed}/{checklistProgress.total}
+                      </span>
+                    </div>
+
+                    <div className="mt-4">
+                      <div className="mb-2 flex justify-between text-xs text-slate-500">
+                        <span>Completion progress</span>
+                        <span>{checklistProgress.percentage}%</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-green-500 transition-all"
+                          style={{ width: `${checklistProgress.percentage}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {checklistError && (
+                      <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
+                        {checklistError}
+                      </p>
+                    )}
+
+                    <div className="mt-4 space-y-2">
+                      {checklistItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 transition hover:bg-slate-50"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={item.isCompleted}
+                            onChange={(event) =>
+                              handleUpdateChecklistItem(item.id, {
+                                isCompleted: event.target.checked,
+                              })
+                            }
+                            aria-label={`Complete ${item.title}`}
+                            className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                          />
+
+                          <div className="min-w-0 flex-1">
+                            {editingChecklistId === item.id ? (
+                              <form
+                                onSubmit={(event) => {
+                                  event.preventDefault();
+                                  handleUpdateChecklistItem(item.id, {
+                                    title: editingChecklistTitle.trim(),
+                                  });
+                                }}
+                                className="flex gap-2"
+                              >
+                                <input
+                                  value={editingChecklistTitle}
+                                  onChange={(event) =>
+                                    setEditingChecklistTitle(event.target.value)
+                                  }
+                                  maxLength={200}
+                                  required
+                                  autoFocus
+                                  className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+                                />
+
+                                <button
+                                  type="submit"
+                                  className="text-xs font-semibold text-indigo-600"
+                                >
+                                  Save
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingChecklistId("")}
+                                  className="text-xs text-slate-400"
+                                >
+                                  Cancel
+                                </button>
+                              </form>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingChecklistId(item.id);
+                                  setEditingChecklistTitle(item.title);
+                                }}
+                                className={`break-words text-left text-sm font-medium ${
+                                  item.isCompleted
+                                    ? "text-slate-400 line-through"
+                                    : "text-slate-700"
+                                }`}
+                              >
+                                {item.title}
+                              </button>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={deletingChecklistId === item.id}
+                            onClick={() => handleDeleteChecklistItem(item.id)}
+                            aria-label={`Delete ${item.title}`}
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                          >
+                            {deletingChecklistId === item.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      ))}
+
+                      {checklistItems.length === 0 && (
+                        <p className="py-4 text-center text-sm text-slate-400">
+                          No checklist items yet.
+                        </p>
+                      )}
+                    </div>
+
+                    <form
+                      onSubmit={handleCreateChecklistItem}
+                      className="mt-4 flex gap-2"
+                    >
+                      <input
+                        value={newChecklistTitle}
+                        onChange={(event) =>
+                          setNewChecklistTitle(event.target.value)
+                        }
+                        placeholder="Add a checklist item..."
+                        maxLength={200}
+                        required
+                        className={`${inputClass} min-w-0 flex-1`}
+                      />
+
+                      <button
+                        type="submit"
+                        disabled={checklistLoading || !newChecklistTitle.trim()}
+                        aria-label="Add checklist item"
+                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        {checklistLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Plus className="h-4 w-4" />
+                        )}
+                        <span className="hidden sm:inline">Add item</span>
+                      </button>
+                    </form>
+                  </section>
+
                   {/* EDIT TASK */}
                   {editing ? (
                     <section>
@@ -1550,6 +2669,20 @@ export default function TaskDetailsModal({
                                 </option>
                               ))}
                             </select>
+                          </div>
+
+                          <div>
+                            <label className="mb-2 block text-sm font-semibold text-slate-700">
+                              Start date
+                            </label>
+                            <input
+                              type="datetime-local"
+                              value={startDateInput}
+                              onChange={(event) =>
+                                setStartDateInput(event.target.value)
+                              }
+                              className={inputClass}
+                            />
                           </div>
 
                           <div>

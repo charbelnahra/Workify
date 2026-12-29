@@ -17,7 +17,7 @@ type RouteContext = {
 // GET: Retrieve comments
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -80,7 +80,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 // POST: Create a comment and automatically record activity
 export async function POST(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });

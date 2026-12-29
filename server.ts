@@ -3,7 +3,6 @@ import next from "next";
 import { WebSocketServer, WebSocket } from "ws";
 
 import { verifyToken, AUTH_COOKIE_NAME } from "./src/lib/auth";
-
 import { prisma } from "./src/lib/prisma";
 
 import {
@@ -59,18 +58,42 @@ function isAllowedOrigin(origin: string | undefined): boolean {
 // ==========================================
 
 function getUserIdFromRequest(request: IncomingMessage): string | null {
-  const cookies = request.headers.cookie || "";
+  try {
+    const cookies = request.headers.cookie || "";
 
-  const tokenCookie = cookies
-    .split(";")
-    .map((cookie) => cookie.trim())
-    .find((cookie) => cookie.startsWith(`${AUTH_COOKIE_NAME}=`));
+    const tokenCookie = cookies
+      .split(";")
+      .map((cookie) => cookie.trim())
+      .find((cookie) => cookie.startsWith(`${AUTH_COOKIE_NAME}=`));
 
-  if (!tokenCookie) return null;
+    if (!tokenCookie) return null;
 
-  const token = tokenCookie.substring(AUTH_COOKIE_NAME.length + 1);
+    const token = tokenCookie.substring(AUTH_COOKIE_NAME.length + 1);
 
-  return verifyToken(token);
+    if (!token) return null;
+
+    return verifyToken(token);
+  } catch {
+    return null;
+  }
+}
+
+// ==========================================
+// MESSAGE HELPERS
+// ==========================================
+
+function sendMessage(ws: WebSocket, event: object) {
+  if (ws.readyState !== WebSocket.OPEN) return;
+
+  ws.send(JSON.stringify(event));
+}
+
+function sendError(ws: WebSocket, message: string, projectId?: string) {
+  sendMessage(ws, {
+    type: "ERROR",
+    message,
+    ...(projectId ? { projectId } : {}),
+  });
 }
 
 // ==========================================
@@ -105,19 +128,16 @@ app
         return;
       }
 
-      // Let Next.js handle its own WebSocket upgrades.
       if (pathname !== "/ws") {
         return;
       }
 
-      // Validate browser origin.
       if (!isAllowedOrigin(request.headers.origin)) {
         socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
         socket.destroy();
         return;
       }
 
-      // Authenticate using the HTTP-only cookie.
       const userId = getUserIdFromRequest(request);
 
       if (!userId) {
@@ -136,7 +156,7 @@ app
     // WEBSOCKET CONNECTION
     // ==========================================
 
-    wss.on("connection", (ws: WebSocket, _request: IncomingMessage) => {
+    wss.on("connection", (ws: WebSocket) => {
       const userId = authenticatedUsers.get(ws);
 
       if (!userId) {
@@ -148,104 +168,112 @@ app
 
       addUserConnection(userId, ws);
 
-      ws.send(
-        JSON.stringify({
-          type: "CONNECTED",
-          message: "Authenticated WebSocket connection established",
-        }),
-      );
+      sendMessage(ws, {
+        type: "CONNECTED",
+        message: "Authenticated WebSocket connection established",
+      });
+
+      // Serialize incoming messages to prevent
+      // concurrent JOIN_PROJECT / LEAVE_PROJECT races.
+      let messageQueue = Promise.resolve();
 
       // ======================================
-      // INCOMING MESSAGES
+      // MESSAGE HANDLER
       // ======================================
 
-      ws.on("message", async (message) => {
+      async function handleMessage(message: Buffer) {
+        if (ws.readyState !== WebSocket.OPEN) return;
+
         try {
-          const data = JSON.parse(message.toString());
+          const data: unknown = JSON.parse(message.toString());
 
           if (
             typeof data !== "object" ||
             data === null ||
             Array.isArray(data)
           ) {
-            ws.send(
-              JSON.stringify({
-                type: "ERROR",
-                message: "Invalid message format",
-              }),
-            );
+            sendError(ws, "Invalid message format");
             return;
           }
+
+          const event = data as {
+            type?: unknown;
+            projectId?: unknown;
+          };
 
           // ==================================
           // JOIN PROJECT ROOM
           // ==================================
 
-          if (data.type === "JOIN_PROJECT") {
-            const projectId = data.projectId;
+          if (event.type === "JOIN_PROJECT") {
+            const projectId = event.projectId;
 
             if (typeof projectId !== "string" || !UUID_REGEX.test(projectId)) {
-              ws.send(
-                JSON.stringify({
-                  type: "ERROR",
-                  message: "Invalid project ID",
-                }),
-              );
+              sendError(ws, "Invalid project ID");
               return;
             }
 
-            // Check membership before joining.
-            const membership = await prisma.projectMember.findUnique({
+            // Owners and project members can join.
+            const project = await prisma.project.findFirst({
               where: {
-                projectId_userId: {
-                  projectId,
-                  userId,
-                },
+                id: projectId,
+                OR: [
+                  { ownerId: userId },
+                  {
+                    members: {
+                      some: { userId },
+                    },
+                  },
+                ],
+              },
+              select: {
+                id: true,
               },
             });
 
-            if (!membership) {
-              ws.send(
-                JSON.stringify({
-                  type: "ERROR",
-                  message: "You are not a member of this project",
-                }),
+            if (!project) {
+              sendError(
+                ws,
+                "You do not have access to this project",
+                projectId,
               );
               return;
             }
+
+            if (ws.readyState !== WebSocket.OPEN) return;
 
             addToProjectRoom(projectId, ws);
 
-            // Recheck membership to prevent a removed
-            // member from joining during a concurrent request.
-            const currentMembership = await prisma.projectMember.findUnique({
+            // Recheck authorization after joining.
+            const currentAccess = await prisma.project.findFirst({
               where: {
-                projectId_userId: {
-                  projectId,
-                  userId,
-                },
+                id: projectId,
+                OR: [
+                  { ownerId: userId },
+                  {
+                    members: {
+                      some: { userId },
+                    },
+                  },
+                ],
+              },
+              select: {
+                id: true,
               },
             });
 
-            if (!currentMembership) {
+            if (!currentAccess) {
               removeFromProjectRoom(projectId, ws);
 
-              ws.send(
-                JSON.stringify({
-                  type: "ERROR",
-                  message: "Your project membership has been removed",
-                }),
-              );
+              sendError(ws, "Your project access has been removed", projectId);
               return;
             }
 
-            ws.send(
-              JSON.stringify({
-                type: "PROJECT_JOINED",
-                projectId,
-                message: "Successfully joined project room",
-              }),
-            );
+            sendMessage(ws, {
+              type: "PROJECT_JOINED",
+              projectId,
+              message: "Successfully joined project room",
+            });
 
             return;
           }
@@ -254,27 +282,20 @@ app
           // LEAVE PROJECT ROOM
           // ==================================
 
-          if (data.type === "LEAVE_PROJECT") {
-            const projectId = data.projectId;
+          if (event.type === "LEAVE_PROJECT") {
+            const projectId = event.projectId;
 
             if (typeof projectId !== "string" || !UUID_REGEX.test(projectId)) {
-              ws.send(
-                JSON.stringify({
-                  type: "ERROR",
-                  message: "Invalid project ID",
-                }),
-              );
+              sendError(ws, "Invalid project ID");
               return;
             }
 
             removeFromProjectRoom(projectId, ws);
 
-            ws.send(
-              JSON.stringify({
-                type: "PROJECT_LEFT",
-                projectId,
-              }),
-            );
+            sendMessage(ws, {
+              type: "PROJECT_LEFT",
+              projectId,
+            });
 
             return;
           }
@@ -283,24 +304,25 @@ app
           // UNKNOWN EVENT
           // ==================================
 
-          ws.send(
-            JSON.stringify({
-              type: "ERROR",
-              message: "Unknown WebSocket event",
-            }),
-          );
+          sendError(ws, "Unknown WebSocket event");
         } catch (error) {
           console.error("WebSocket message error:", error);
 
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(
-              JSON.stringify({
-                type: "ERROR",
-                message: "Invalid WebSocket message",
-              }),
-            );
-          }
+          sendError(ws, "Invalid WebSocket message");
         }
+      }
+
+      // ======================================
+      // INCOMING MESSAGES
+      // ======================================
+
+      ws.on("message", (message) => {
+        messageQueue = messageQueue
+          .then(() => handleMessage(message as Buffer))
+          .catch((error) => {
+            console.error("WebSocket queue error:", error);
+            sendError(ws, "Failed to process WebSocket message");
+          });
       });
 
       // ======================================
@@ -324,7 +346,6 @@ app
 
     server.listen(port, hostname, () => {
       console.log(`Server ready at http://${hostname}:${port}`);
-
       console.log(`WebSocket endpoint: ws://${hostname}:${port}/ws`);
     });
   })

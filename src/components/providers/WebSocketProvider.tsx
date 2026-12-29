@@ -29,8 +29,8 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Keep track of project rooms across reconnections.
-  const joinedProjectsRef = useRef<Set<string>>(new Set());
+  // Track how many components currently need each project room.
+  const joinedProjectsRef = useRef<Map<string, number>>(new Map());
 
   const [connected, setConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<WebSocketEvent | null>(null);
@@ -49,7 +49,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       socketRef.current = socket;
 
       socket.onopen = () => {
-        if (!isActive) {
+        if (!isActive || socketRef.current !== socket) {
           socket.close();
           return;
         }
@@ -57,8 +57,8 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         reconnectDelay = 1000;
         setConnected(true);
 
-        // Rejoin all previously joined project rooms.
-        joinedProjectsRef.current.forEach((projectId) => {
+        // Restore all active project subscriptions.
+        joinedProjectsRef.current.forEach((_, projectId) => {
           if (socket.readyState === WebSocket.OPEN) {
             socket.send(
               JSON.stringify({
@@ -75,6 +75,13 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
         try {
           const data = JSON.parse(event.data) as WebSocketEvent;
+
+          // Remove rejected subscriptions so they aren't retried
+          // indefinitely after every reconnection.
+          if (data.type === "ERROR" && typeof data.projectId === "string") {
+            joinedProjectsRef.current.delete(data.projectId);
+          }
+
           setLastEvent(data);
         } catch {
           console.error("Invalid WebSocket message");
@@ -82,16 +89,16 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
       };
 
       socket.onclose = () => {
-        if (!isActive) return;
+        if (!isActive || socketRef.current !== socket) return;
 
-        if (socketRef.current === socket) {
-          socketRef.current = null;
-        }
-
+        socketRef.current = null;
         setConnected(false);
 
         reconnectTimerRef.current = setTimeout(() => {
+          reconnectTimerRef.current = null;
+
           reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+
           connect();
         }, reconnectDelay);
       };
@@ -111,16 +118,28 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         reconnectTimerRef.current = null;
       }
 
-      socketRef.current?.close();
+      const socket = socketRef.current;
       socketRef.current = null;
+
+      if (socket) {
+        socket.close();
+      }
 
       setConnected(false);
     };
   }, []);
 
-  // Join a project, even if the socket is still connecting.
+  // ==========================================
+  // JOIN PROJECT
+  // ==========================================
+
   const joinProject = useCallback((projectId: string) => {
-    joinedProjectsRef.current.add(projectId);
+    const currentCount = joinedProjectsRef.current.get(projectId) ?? 0;
+
+    joinedProjectsRef.current.set(projectId, currentCount + 1);
+
+    // Only send JOIN_PROJECT for the first subscriber.
+    if (currentCount > 0) return;
 
     const socket = socketRef.current;
 
@@ -134,8 +153,20 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Leave a project and stop automatically rejoining it.
+  // ==========================================
+  // LEAVE PROJECT
+  // ==========================================
+
   const leaveProject = useCallback((projectId: string) => {
+    const currentCount = joinedProjectsRef.current.get(projectId);
+
+    if (!currentCount) return;
+
+    if (currentCount > 1) {
+      joinedProjectsRef.current.set(projectId, currentCount - 1);
+      return;
+    }
+
     joinedProjectsRef.current.delete(projectId);
 
     const socket = socketRef.current;

@@ -28,12 +28,10 @@ import {
   ChevronDown,
   Clock3,
   Loader2,
-  RefreshCw,
   X,
 } from "lucide-react";
 
-import Link from "next/link";
-
+import WorkspaceLayout from "@/components/dashboard/WorkspaceLayout";
 import TaskDetailsModal from "@/components/projects/TaskDetailsModal";
 import { useWebSocket } from "@/components/providers/WebSocketProvider";
 
@@ -45,7 +43,8 @@ type Task = {
   description?: string | null;
   status: "TODO" | "IN_PROGRESS" | "DONE";
   priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  dueDate: string;
+  startDate: string | null;
+  dueDate: string | null;
   project: {
     id: string;
     name: string;
@@ -73,30 +72,28 @@ type Task = {
 const priorityStyles = {
   LOW: {
     label: "Low",
-    color: "bg-slate-100 text-slate-600 border-slate-200",
+    color:
+      "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-600 dark:bg-slate-700/70 dark:text-slate-200",
     dot: "bg-slate-400",
   },
   MEDIUM: {
     label: "Medium",
-    color: "bg-blue-50 text-blue-700 border-blue-200",
+    color:
+      "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300",
     dot: "bg-blue-500",
   },
   HIGH: {
     label: "High",
-    color: "bg-orange-50 text-orange-700 border-orange-200",
+    color:
+      "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-300",
     dot: "bg-orange-500",
   },
   URGENT: {
     label: "Urgent",
-    color: "bg-red-50 text-red-700 border-red-200",
+    color:
+      "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300",
     dot: "bg-red-500",
   },
-};
-
-const statusLabels = {
-  TODO: "To Do",
-  IN_PROGRESS: "In Progress",
-  DONE: "Done",
 };
 
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -108,8 +105,11 @@ export default function CalendarPage() {
 
   const [currentDate, setCurrentDate] = useState<Date>(new Date(2026, 0, 1));
 
+  const [mounted, setMounted] = useState(false);
+
   useEffect(() => {
     setCurrentDate(new Date());
+    setMounted(true);
   }, []);
   const [view, setView] = useState<CalendarView>("month");
 
@@ -119,15 +119,11 @@ export default function CalendarPage() {
   const [selectedPriority, setSelectedPriority] = useState("ALL");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
 
-  const { lastEvent, connected } = useWebSocket();
+  const { lastEvent } = useWebSocket();
 
-  if (!currentDate) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-      </div>
-    );
-  }
+  useEffect(() => {
+    setCurrentDate(new Date());
+  }, []);
 
   const loadTasks = useCallback(async () => {
     try {
@@ -167,11 +163,8 @@ export default function CalendarPage() {
     loadTasks();
   }, [loadTasks]);
 
-  // Refresh calendar tasks when WebSocket events arrive.
   useEffect(() => {
     if (!lastEvent) return;
-
-    const event = lastEvent as { type?: string };
 
     const calendarEvents = [
       "TASK_CREATED",
@@ -182,7 +175,7 @@ export default function CalendarPage() {
       "TASK_DUE_DATE_UPDATED",
     ];
 
-    if (event.type && calendarEvents.includes(event.type)) {
+    if (calendarEvents.includes(lastEvent.type)) {
       loadTasks();
     }
   }, [lastEvent, loadTasks]);
@@ -247,7 +240,11 @@ export default function CalendarPage() {
 
   const getTasksForDay = (day: Date) => {
     return filteredTasks
-      .filter((task) => isSameDay(new Date(task.dueDate), day))
+      .filter((task) => {
+        const taskDate = task.startDate || task.dueDate;
+
+        return taskDate && isSameDay(new Date(taskDate), day);
+      })
       .sort((a, b) => {
         const priorityOrder = {
           URGENT: 0,
@@ -301,19 +298,25 @@ export default function CalendarPage() {
 
   const overdueCount = filteredTasks.filter(
     (task) =>
-      task.status !== "DONE" && new Date(task.dueDate) < startOfDay(new Date()),
+      task.status !== "DONE" &&
+      task.dueDate &&
+      new Date(task.dueDate) < startOfDay(new Date()),
   ).length;
 
-  const upcomingCount = filteredTasks.filter(
-    (task) =>
+  const upcomingCount = filteredTasks.filter((task) => {
+    const taskDate = task.startDate || task.dueDate;
+
+    return (
       task.status !== "DONE" &&
-      isWithinInterval(new Date(task.dueDate), {
+      !!taskDate &&
+      isWithinInterval(new Date(taskDate), {
         start: startOfDay(new Date()),
         end: new Date(
           startOfDay(new Date()).getTime() + 7 * 24 * 60 * 60 * 1000,
         ),
-      }),
-  ).length;
+      })
+    );
+  }).length;
 
   const handleTaskDeleted = (deletedTaskId: string) => {
     setTasks((previous) =>
@@ -328,439 +331,414 @@ export default function CalendarPage() {
     loadTasks();
   };
 
+  if (!mounted) {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-[#2B4162]"
-            >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2B4162] text-white">
-                W
+    <div className="flex min-h-screen items-center justify-center bg-[var(--background)]">
+      <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+    </div>
+  );
+}
+
+return (
+  <WorkspaceLayout>
+      <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
+        <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8">
+          {/* Page heading */}
+          <div className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#385F71] dark:text-indigo-400">
+                <CalendarDays size={17} />
+                Workspace
               </div>
-              Workify
-            </Link>
 
-            <div className="hidden h-6 w-px bg-slate-200 sm:block" />
+              <h1 className="text-3xl font-extrabold tracking-tight text-[#2B4162] dark:text-slate-100 sm:text-4xl">
+                Calendar
+              </h1>
 
-            <Link
-              href="/dashboard"
-              className="hidden items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-[#2B4162] sm:flex"
-            >
-              <ArrowLeft size={16} />
-              Dashboard
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  connected ? "bg-emerald-500" : "bg-slate-300"
-                }`}
-              />
-              <span className="hidden sm:inline">
-                {connected ? "Live updates" : "Connecting..."}
-              </span>
-            </div>
-
-            <button
-              onClick={loadTasks}
-              disabled={loading}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-[#2B4162] disabled:opacity-50"
-              title="Refresh calendar"
-            >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8">
-        {/* Page heading */}
-        <div className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#385F71]">
-              <CalendarDays size={17} />
-              Workspace
-            </div>
-
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#2B4162] sm:text-4xl">
-              Calendar
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Keep track of deadlines and upcoming tasks across your projects.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5">
-              <p className="text-xs font-medium text-slate-400">
-                Upcoming this week
-              </p>
-              <p className="mt-1 text-xl font-bold text-[#2B4162]">
-                {upcomingCount}
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                Keep track of deadlines and upcoming tasks across your projects.
               </p>
             </div>
 
-            <div className="rounded-xl border border-red-100 bg-white px-4 py-2.5">
-              <p className="text-xs font-medium text-slate-400">
-                Overdue tasks
-              </p>
-              <p className="mt-1 text-xl font-bold text-red-600">
-                {overdueCount}
-              </p>
+            <div className="flex flex-wrap gap-2">
+              <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-800">
+                <p className="text-xs font-medium text-slate-400">
+                  Upcoming this week
+                </p>
+                <p className="mt-1 text-xl font-bold text-[#2B4162] dark:text-slate-100">
+                  {upcomingCount}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-red-100 bg-white px-4 py-2.5 dark:border-red-900/50 dark:bg-slate-800">
+                <p className="text-xs font-medium text-slate-400">
+                  Overdue tasks
+                </p>
+                <p className="mt-1 text-xl font-bold text-red-600 dark:text-red-400">
+                  {overdueCount}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Filters */}
-        <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <FilterSelect
-                value={selectedProject}
-                onChange={setSelectedProject}
-                options={[
-                  { value: "ALL", label: "All projects" },
-                  ...projects.map((project) => ({
-                    value: project.id,
-                    label: project.name,
-                  })),
-                ]}
-              />
+          {/* Filters */}
+          <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                <FilterSelect
+                  value={selectedProject}
+                  onChange={setSelectedProject}
+                  options={[
+                    { value: "ALL", label: "All projects" },
+                    ...projects.map((project) => ({
+                      value: project.id,
+                      label: project.name,
+                    })),
+                  ]}
+                />
 
-              <FilterSelect
-                value={selectedPriority}
-                onChange={setSelectedPriority}
-                options={[
-                  { value: "ALL", label: "All priorities" },
-                  { value: "LOW", label: "Low priority" },
-                  { value: "MEDIUM", label: "Medium priority" },
-                  { value: "HIGH", label: "High priority" },
-                  { value: "URGENT", label: "Urgent priority" },
-                ]}
-              />
+                <FilterSelect
+                  value={selectedPriority}
+                  onChange={setSelectedPriority}
+                  options={[
+                    { value: "ALL", label: "All priorities" },
+                    { value: "LOW", label: "Low priority" },
+                    { value: "MEDIUM", label: "Medium priority" },
+                    { value: "HIGH", label: "High priority" },
+                    { value: "URGENT", label: "Urgent priority" },
+                  ]}
+                />
 
-              <FilterSelect
-                value={selectedStatus}
-                onChange={setSelectedStatus}
-                options={[
-                  { value: "ALL", label: "All statuses" },
-                  { value: "TODO", label: "To Do" },
-                  { value: "IN_PROGRESS", label: "In Progress" },
-                  { value: "DONE", label: "Done" },
-                ]}
-              />
+                <FilterSelect
+                  value={selectedStatus}
+                  onChange={setSelectedStatus}
+                  options={[
+                    { value: "ALL", label: "All statuses" },
+                    { value: "TODO", label: "To Do" },
+                    { value: "IN_PROGRESS", label: "In Progress" },
+                    { value: "DONE", label: "Done" },
+                  ]}
+                />
 
-              {(selectedProject !== "ALL" ||
-                selectedPriority !== "ALL" ||
-                selectedStatus !== "ALL") && (
+                {(selectedProject !== "ALL" ||
+                  selectedPriority !== "ALL" ||
+                  selectedStatus !== "ALL") && (
+                  <button
+                    onClick={() => {
+                      setSelectedProject("ALL");
+                      setSelectedPriority("ALL");
+                      setSelectedStatus("ALL");
+                    }}
+                    className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-red-400"
+                  >
+                    <X size={14} />
+                    Clear filters
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {(["month", "week", "day"] as CalendarView[]).map((item) => (
+                  <button
+                    key={item}
+                    onClick={() => setView(item)}
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold capitalize transition ${
+                      view === item
+                        ? "bg-[#2B4162] text-white shadow-sm dark:bg-indigo-600"
+                        : "text-slate-500 hover:bg-slate-100 hover:text-[#2B4162] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Calendar */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            {/* Calendar navigation */}
+            <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="flex items-center gap-3">
+                <h2 className="text-lg font-bold text-[#2B4162] dark:text-slate-100">
+                  {getDateHeading()}
+                </h2>
+
                 <button
-                  onClick={() => {
-                    setSelectedProject("ALL");
-                    setSelectedPriority("ALL");
-                    setSelectedStatus("ALL");
-                  }}
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-red-600"
+                  onClick={() => setCurrentDate(new Date())}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[#385F71] hover:text-[#385F71] dark:border-slate-600 dark:text-slate-300 dark:hover:border-indigo-400 dark:hover:text-indigo-300"
                 >
-                  <X size={14} />
-                  Clear filters
+                  Today
                 </button>
-              )}
-            </div>
+              </div>
 
-            <div className="flex items-center gap-2">
-              {(["month", "week", "day"] as CalendarView[]).map((item) => (
+              <div className="flex items-center gap-2">
                 <button
-                  key={item}
-                  onClick={() => setView(item)}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold capitalize transition ${
-                    view === item
-                      ? "bg-[#2B4162] text-white shadow-sm"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-[#2B4162]"
-                  }`}
+                  onClick={navigatePrevious}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-[#2B4162] dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+                  aria-label="Previous period"
                 >
-                  {item}
+                  <ArrowLeft size={17} />
                 </button>
-              ))}
-            </div>
-          </div>
-        </section>
 
-        {/* Calendar */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          {/* Calendar navigation */}
-          <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-bold text-[#2B4162]">
-                {getDateHeading()}
-              </h2>
-
-              <button
-                onClick={() => setCurrentDate(new Date())}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-[#385F71] hover:text-[#385F71]"
-              >
-                Today
-              </button>
+                <button
+                  onClick={navigateNext}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-[#2B4162] dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+                  aria-label="Next period"
+                >
+                  <ArrowRight size={17} />
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={navigatePrevious}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-[#2B4162]"
-                aria-label="Previous period"
-              >
-                <ArrowLeft size={17} />
-              </button>
-
-              <button
-                onClick={navigateNext}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-[#2B4162]"
-                aria-label="Next period"
-              >
-                <ArrowRight size={17} />
-              </button>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex min-h-[450px] flex-col items-center justify-center gap-3 text-slate-400">
-              <Loader2 size={32} className="animate-spin text-[#385F71]" />
-              <p className="text-sm font-medium">Loading your calendar...</p>
-            </div>
-          ) : error ? (
-            <div className="flex min-h-[400px] flex-col items-center justify-center px-6 text-center">
-              <AlertCircle size={36} className="mb-3 text-red-400" />
-              <h3 className="font-bold text-slate-700">
-                Couldn't load calendar
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">{error}</p>
-              <button
-                onClick={loadTasks}
-                className="mt-4 rounded-lg bg-[#2B4162] px-4 py-2 text-sm font-semibold text-white hover:bg-[#385F71]"
-              >
-                Try again
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Month and week header */}
-              {view !== "day" && (
-                <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70">
-                  {weekDays.map((day) => (
-                    <div
-                      key={day}
-                      className="py-3 text-center text-xs font-bold uppercase tracking-wide text-slate-400"
-                    >
-                      {day}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Calendar grid */}
-              <div
-                className={
-                  view === "month"
-                    ? "grid grid-cols-7"
-                    : view === "week"
-                      ? "grid grid-cols-7"
-                      : "grid grid-cols-1"
-                }
-              >
-                {calendarDays.map((day) => {
-                  const dayTasks = getTasksForDay(day);
-                  const outsideMonth =
-                    view === "month" && !isSameMonth(day, currentDate);
-
-                  return (
-                    <div
-                      key={day.toISOString()}
-                      className={`min-h-[145px] border-b border-r border-slate-100 p-2 transition sm:min-h-[170px] sm:p-3 ${
-                        outsideMonth ? "bg-slate-50/60" : "bg-white"
-                      } ${view === "day" ? "min-h-[450px] p-4 sm:p-6" : ""}`}
-                    >
-                      <div className="mb-2 flex items-center justify-between">
-                        <button
-                          onClick={() => {
-                            setCurrentDate(day);
-                            setView("day");
-                          }}
-                          className={`flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm font-semibold transition ${
-                            isToday(day)
-                              ? "bg-[#2B4162] text-white"
-                              : outsideMonth
-                                ? "text-slate-300 hover:bg-slate-200"
-                                : "text-slate-600 hover:bg-slate-100"
-                          }`}
-                        >
-                          {format(day, "d")}
-                        </button>
-
-                        {view === "day" && (
-                          <span className="text-xs font-semibold text-slate-400">
-                            {format(day, "EEEE")}
-                          </span>
-                        )}
-
-                        {dayTasks.length > 0 && view !== "day" && (
-                          <span className="text-[10px] font-semibold text-slate-400">
-                            {dayTasks.length}{" "}
-                            {dayTasks.length === 1 ? "task" : "tasks"}
-                          </span>
-                        )}
+            {loading ? (
+              <div className="flex min-h-[450px] flex-col items-center justify-center gap-3 text-slate-400 dark:text-slate-500">
+                <Loader2
+                  size={32}
+                  className="animate-spin text-[#385F71] dark:text-indigo-400"
+                />
+                <p className="text-sm font-medium">Loading your calendar...</p>
+              </div>
+            ) : error ? (
+              <div className="flex min-h-[400px] flex-col items-center justify-center px-6 text-center">
+                <AlertCircle size={36} className="mb-3 text-red-400" />
+                <h3 className="font-bold text-slate-700 dark:text-slate-200">
+                  Couldn't load calendar
+                </h3>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {error}
+                </p>
+                <button
+                  onClick={loadTasks}
+                  className="mt-4 rounded-lg bg-[#2B4162] px-4 py-2 text-sm font-semibold text-white hover:bg-[#385F71] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <>
+                {/* Month and week header */}
+                {view !== "day" && (
+                  <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/60">
+                    {weekDays.map((day) => (
+                      <div
+                        key={day}
+                        className="py-3 text-center text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500"
+                      >
+                        {day}
                       </div>
+                    ))}
+                  </div>
+                )}
 
-                      <div className="space-y-1.5">
-                        {dayTasks
-                          .slice(0, view === "month" ? 3 : 100)
-                          .map((task) => {
-                            const priority = priorityStyles[task.priority];
+                {/* Calendar grid */}
+                <div
+                  className={
+                    view === "month"
+                      ? "grid grid-cols-7"
+                      : view === "week"
+                        ? "grid grid-cols-7"
+                        : "grid grid-cols-1"
+                  }
+                >
+                  {calendarDays.map((day) => {
+                    const dayTasks = getTasksForDay(day);
+                    const outsideMonth =
+                      view === "month" && !isSameMonth(day, currentDate);
 
-                            const isOverdue =
-                              task.status !== "DONE" &&
-                              new Date(task.dueDate) < startOfDay(new Date());
-
-                            return (
-                              <button
-                                key={task.id}
-                                onClick={() => setSelectedTaskId(task.id)}
-                                title={`${task.title} · ${task.project?.name ?? "Project"} · ${priority.label}`}
-                                className={`w-full rounded-lg border px-2 py-1.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${
-                                  priority.color
-                                } ${
-                                  task.status === "DONE" ? "opacity-60" : ""
-                                }`}
-                              >
-                                <div className="flex items-start gap-1.5">
-                                  <span
-                                    className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${priority.dot}`}
-                                  />
-
-                                  <div className="min-w-0 flex-1">
-                                    <p
-                                      className={`truncate text-[11px] font-semibold ${
-                                        task.status === "DONE"
-                                          ? "line-through"
-                                          : ""
-                                      }`}
-                                    >
-                                      {task.title}
-                                    </p>
-
-                                    {view !== "month" && (
-                                      <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
-                                        <span className="truncate">
-                                          {task.project?.name}
-                                        </span>
-
-                                        {task.assignee && (
-                                          <>
-                                            <span>·</span>
-                                            <span className="truncate">
-                                              {task.assignee.name}
-                                            </span>
-                                          </>
-                                        )}
-                                      </div>
-                                    )}
-
-                                    {isOverdue && (
-                                      <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-red-600">
-                                        Overdue
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </button>
-                            );
-                          })}
-
-                        {view === "month" && dayTasks.length > 3 && (
+                    return (
+                      <div
+                        key={day.toISOString()}
+                        className={`min-h-[145px] border-b border-r border-slate-100 p-2 transition dark:border-slate-700 sm:min-h-[170px] sm:p-3 ${
+                          outsideMonth
+                            ? "bg-slate-50/60 dark:bg-slate-900/40"
+                            : "bg-white dark:bg-slate-800"
+                        } ${view === "day" ? "min-h-[450px] p-4 sm:p-6" : ""}`}
+                      >
+                        <div className="mb-2 flex items-center justify-between">
                           <button
                             onClick={() => {
                               setCurrentDate(day);
                               setView("day");
                             }}
-                            className="w-full rounded-md px-2 py-1 text-left text-[10px] font-bold text-[#385F71] transition hover:bg-slate-100"
+                            className={`flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm font-semibold transition ${
+                              isToday(day)
+                                ? "bg-[#2B4162] text-white dark:bg-indigo-600"
+                                : outsideMonth
+                                  ? "text-slate-300 hover:bg-slate-200 dark:text-slate-600 dark:hover:bg-slate-700"
+                                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                            }`}
                           >
-                            +{dayTasks.length - 3} more
+                            {format(day, "d")}
                           </button>
-                        )}
 
-                        {view === "day" && dayTasks.length === 0 && (
-                          <div className="flex min-h-[250px] items-center justify-center">
-                            <div className="text-center">
-                              <CalendarDays
-                                size={28}
-                                className="mx-auto mb-2 text-slate-200"
-                              />
-                              <p className="text-sm text-slate-400">
-                                No tasks due on this day
-                              </p>
+                          {view === "day" && (
+                            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                              {format(day, "EEEE")}
+                            </span>
+                          )}
+
+                          {dayTasks.length > 0 && view !== "day" && (
+                            <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                              {dayTasks.length}{" "}
+                              {dayTasks.length === 1 ? "task" : "tasks"}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          {dayTasks
+                            .slice(0, view === "month" ? 3 : 100)
+                            .map((task) => {
+                              const priority = priorityStyles[task.priority];
+
+                              const isOverdue =
+                                task.status !== "DONE" &&
+                                !!task.dueDate &&
+                                new Date(task.dueDate) < startOfDay(new Date());
+
+                              return (
+                                <button
+                                  key={task.id}
+                                  onClick={() => setSelectedTaskId(task.id)}
+                                  title={`${task.title} · ${task.project?.name ?? "Project"} · ${priority.label}`}
+                                  className={`w-full rounded-lg border px-2 py-1.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${
+                                    priority.color
+                                  } ${
+                                    task.status === "DONE" ? "opacity-60" : ""
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-1.5">
+                                    <span
+                                      className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${priority.dot}`}
+                                    />
+
+                                    <div className="min-w-0 flex-1">
+                                      <p
+                                        className={`truncate text-[11px] font-semibold ${
+                                          task.status === "DONE"
+                                            ? "line-through"
+                                            : ""
+                                        }`}
+                                      >
+                                        {task.title}
+                                      </p>
+
+                                      {view !== "month" && (
+                                        <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
+                                          <span className="truncate">
+                                            {task.project?.name}
+                                          </span>
+
+                                          {task.assignee && (
+                                            <>
+                                              <span>·</span>
+                                              <span className="truncate">
+                                                {task.assignee.name}
+                                              </span>
+                                            </>
+                                          )}
+                                        </div>
+                                      )}
+
+                                      {isOverdue && (
+                                        <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
+                                          Overdue
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </button>
+                              );
+                            })}
+
+                          {view === "month" && dayTasks.length > 3 && (
+                            <button
+                              onClick={() => {
+                                setCurrentDate(day);
+                                setView("day");
+                              }}
+                              className="w-full rounded-md px-2 py-1 text-left text-[10px] font-bold text-[#385F71] transition hover:bg-slate-100 dark:text-indigo-400 dark:hover:bg-slate-700"
+                            >
+                              +{dayTasks.length - 3} more
+                            </button>
+                          )}
+
+                          {view === "day" && dayTasks.length === 0 && (
+                            <div className="flex min-h-[250px] items-center justify-center">
+                              <div className="text-center">
+                                <CalendarDays
+                                  size={28}
+                                  className="mx-auto mb-2 text-slate-200 dark:text-slate-600"
+                                />
+                                <p className="text-sm text-slate-400 dark:text-slate-500">
+                                  No tasks due on this day
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* Legend */}
-        <section className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4">
-          <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">
-              Priority legend
-            </p>
-
-            <div className="flex flex-wrap gap-4">
-              {Object.entries(priorityStyles).map(([key, value]) => (
-                <div key={key} className="flex items-center gap-2">
-                  <span className={`h-2.5 w-2.5 rounded-full ${value.dot}`} />
-                  <span className="text-xs font-medium text-slate-600">
-                    {value.label}
-                  </span>
+                    );
+                  })}
                 </div>
-              ))}
+              </>
+            )}
+          </section>
+
+          {/* Legend */}
+          <section className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 dark:border-slate-700 dark:bg-slate-800">
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">
+                Priority legend
+              </p>
+
+              <div className="flex flex-wrap gap-4">
+                {Object.entries(priorityStyles).map(([key, value]) => (
+                  <div key={key} className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${value.dot}`} />
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      {value.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Clock3 size={15} />
-            Click a task to view its details
-          </div>
-        </section>
+            <div className="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+              <Clock3 size={15} />
+              Click a task to view its details
+            </div>
+          </section>
 
-        {/* No tasks */}
-        {!loading && !error && filteredTasks.length === 0 && (
-          <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
-            <CalendarDays size={30} className="mx-auto mb-2 text-slate-300" />
-            <p className="font-semibold text-slate-600">No tasks found</p>
-            <p className="mt-1 text-sm text-slate-400">
-              Try changing your filters or add due dates to your project tasks.
-            </p>
-          </div>
+          {/* No tasks */}
+          {!loading && !error && filteredTasks.length === 0 && (
+            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center dark:border-slate-600 dark:bg-slate-800">
+              <CalendarDays
+                size={30}
+                className="mx-auto mb-2 text-slate-300 dark:text-slate-600"
+              />
+              <p className="font-semibold text-slate-600 dark:text-slate-200">
+                No tasks found
+              </p>
+              <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
+                Try changing your filters or add due dates to your project
+                tasks.
+              </p>
+            </div>
+          )}
+        </main>
+
+        {/* Task details modal */}
+        {selectedTaskId && (
+          <TaskDetailsModal
+            taskId={selectedTaskId}
+            onClose={handleCloseTask}
+            onDeleted={handleTaskDeleted}
+          />
         )}
-      </main>
-
-      {/* Task details modal */}
-      {selectedTaskId && (
-        <TaskDetailsModal
-          taskId={selectedTaskId}
-          onClose={handleCloseTask}
-          onDeleted={handleTaskDeleted}
-        />
-      )}
-    </div>
+      </div>
+    </WorkspaceLayout>
   );
 }
 
@@ -782,7 +760,7 @@ function FilterSelect({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-10 min-w-[145px] appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm font-medium text-slate-600 outline-none transition focus:border-[#385F71] focus:ring-2 focus:ring-[#385F71]/10"
+        className="h-10 min-w-[145px] appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-9 text-sm font-medium text-slate-600 outline-none transition focus:border-[#385F71] focus:ring-2 focus:ring-[#385F71]/10 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/10"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -793,7 +771,7 @@ function FilterSelect({
 
       <ChevronDown
         size={15}
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
       />
     </div>
   );

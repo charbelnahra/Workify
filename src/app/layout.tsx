@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./global.css";
 import { WebSocketProvider } from "@/components/providers/WebSocketProvider";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 
 export const metadata: Metadata = {
   title: "Workify",
@@ -16,9 +17,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
-        <WebSocketProvider>{children}</WebSocketProvider>
+        <ThemeProvider>
+          <WebSocketProvider>{children}</WebSocketProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

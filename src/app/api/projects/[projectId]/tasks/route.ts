@@ -1,13 +1,9 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUserId } from "@/lib/auth";
 import { createTaskSchema } from "@/lib/validations/tasks";
-import {
-  broadcastToProject,
-  broadcastToUser,
-} from "@/websocket/events";
+import { broadcastToProject, broadcastToUser } from "@/websocket/events";
 
 type RouteContext = {
   params: Promise<{
@@ -16,18 +12,12 @@ type RouteContext = {
 };
 
 // GET: Retrieve all tasks in a project
-export async function GET(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function GET(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -44,7 +34,7 @@ export async function GET(
     if (!project) {
       return NextResponse.json(
         { message: "Project not found or access denied" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -71,10 +61,7 @@ export async function GET(
           },
         },
       },
-      orderBy: [
-        { position: "asc" },
-        { createdAt: "desc" },
-      ],
+      orderBy: [{ position: "asc" }, { createdAt: "desc" }],
     });
 
     return NextResponse.json({
@@ -86,30 +73,25 @@ export async function GET(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
 
 // POST: Create a task
-export async function POST(
-  request: NextRequest,
-  context: RouteContext
-) {
+// POST: Create a task with its initial position and activity
+export async function POST(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
 
     const validation = createTaskSchema.safeParse(
-      await request.json().catch(() => null)
+      await request.json().catch(() => null),
     );
 
     if (!validation.success) {
@@ -118,138 +100,190 @@ export async function POST(
           message: "Validation failed",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const project = await prisma.project.findFirst({
-      where: {
-        id: projectId,
-        members: {
-          some: { userId },
-        },
-      },
-    });
+    const { title, description, assigneeId, priority, dueDate } =
+      validation.data;
 
-    if (!project) {
-      return NextResponse.json(
-        { message: "Project not found or access denied" },
-        { status: 404 }
-      );
-    }
-
-    const {
-      title,
-      description,
-      assigneeId,
-      priority,
-      dueDate,
-    } = validation.data;
-
-    // Verify that the assignee belongs to this project
-    if (assigneeId) {
-      const assignee = await prisma.projectMember.findUnique({
+    const result = await prisma.$transaction(async (tx) => {
+      const project = await tx.project.findFirst({
         where: {
-          projectId_userId: {
-            projectId,
-            userId: assigneeId,
+          id: projectId,
+          members: {
+            some: { userId },
+          },
+        },
+        select: { id: true },
+      });
+
+      if (!project) {
+        return { error: "PROJECT_NOT_FOUND" as const };
+      }
+
+      // Verify that the assignee belongs to this project.
+      if (assigneeId) {
+        const assignee = await tx.projectMember.findUnique({
+          where: {
+            projectId_userId: {
+              projectId,
+              userId: assigneeId,
+            },
+          },
+        });
+
+        if (!assignee) {
+          return { error: "INVALID_ASSIGNEE" as const };
+        }
+      }
+
+      // Find the last position in the TODO column.
+      const lastTask = await tx.task.aggregate({
+        where: {
+          projectId,
+          status: "TODO",
+        },
+        _max: {
+          position: true,
+        },
+      });
+
+      const position = (lastTask._max.position ?? -1) + 1;
+
+      // Create the task.
+      const task = await tx.task.create({
+        data: {
+          title,
+          description,
+          projectId,
+          createdById: userId,
+          assigneeId: assigneeId ?? null,
+          priority,
+          dueDate: dueDate ? new Date(dueDate) : null,
+          position,
+        },
+        include: {
+          assignee: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
+          },
+          creator: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+            },
           },
         },
       });
 
-      if (!assignee) {
-        return NextResponse.json(
-          {
-            message: "Assignee must be a member of this project",
+      // Record task creation in activity history.
+      const activity = await tx.taskActivity.create({
+        data: {
+          taskId: task.id,
+          userId,
+          action: "TASK_CREATED",
+          details: {
+            title: task.title,
           },
-          { status: 400 }
-        );
-      }
-    }
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      });
 
-    // Create task
-    const task = await prisma.task.create({
-      data: {
-        title,
-        description,
-        projectId,
-        createdById: userId,
-        assigneeId: assigneeId ?? null,
-        priority,
-        dueDate: dueDate ? new Date(dueDate) : null,
-      },
-      include: {
-        assignee: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
+      // Create assignment notification when needed.
+      let notification = null;
+
+      if (assigneeId && assigneeId !== userId) {
+        notification = await tx.notification.create({
+          data: {
+            type: "TASK_ASSIGNED",
+            message: `You were assigned the task "${task.title}"`,
+            recipientId: assigneeId,
+            actorId: userId,
+            taskId: task.id,
           },
-        },
-        creator: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
+          include: {
+            actor: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+            task: {
+              select: {
+                id: true,
+                title: true,
+              },
+            },
           },
-        },
-      },
+        });
+      }
+
+      return { task, activity, notification };
     });
 
-    // Broadcast task creation to project members
+    if ("error" in result) {
+      if (result.error === "INVALID_ASSIGNEE") {
+        return NextResponse.json(
+          { message: "Assignee must be a member of this project" },
+          { status: 400 },
+        );
+      }
+
+      return NextResponse.json(
+        { message: "Project not found or access denied" },
+        { status: 404 },
+      );
+    }
+
+    // Broadcast task creation.
     broadcastToProject(projectId, {
       type: "TASK_CREATED",
       projectId,
-      task,
+      task: result.task,
     });
 
-    // Create assignment notification
-    // Create and broadcast assignment notification
-if (assigneeId && assigneeId !== userId) {
-  const notification = await prisma.notification.create({
-    data: {
-      type: "TASK_ASSIGNED",
-      message: `You were assigned the task "${task.title}"`,
-      recipientId: assigneeId,
-      actorId: userId,
-      taskId: task.id,
-    },
-    include: {
-      actor: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      task: {
-        select: {
-          id: true,
-          title: true,
-        },
-      },
-    },
-  });
+    // Broadcast activity.
+    broadcastToProject(projectId, {
+      type: "TASK_ACTIVITY_CREATED",
+      projectId,
+      taskId: result.task.id,
+      activity: result.activity,
+    });
 
-  broadcastToUser(assigneeId, {
-    type: "NEW_NOTIFICATION",
-    notification,
-  });
-}
+    // Broadcast assignment notification.
+    if (result.notification && assigneeId) {
+      broadcastToUser(assigneeId, {
+        type: "NEW_NOTIFICATION",
+        notification: result.notification,
+      });
+    }
 
     return NextResponse.json(
       {
         message: "Task created successfully",
-        task,
+        task: result.task,
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error("Create task error:", error);
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -1,40 +1,34 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUserId } from "@/lib/auth";
 
-const updateNotificationSchema = z.object({
-  notificationId: z.string().uuid().optional(),
-  markAllAsRead: z.boolean().optional(),
-}).refine(
-  (data) =>
-    data.notificationId !== undefined ||
-    data.markAllAsRead === true,
-  {
-    message: "Provide a notification ID or set markAllAsRead to true",
-  }
-);
+const updateNotificationSchema = z
+  .object({
+    notificationId: z.string().uuid().optional(),
+    markAllAsRead: z.boolean().optional(),
+  })
+  .refine(
+    (data) => data.notificationId !== undefined || data.markAllAsRead === true,
+    {
+      message: "Provide a notification ID or set markAllAsRead to true",
+    },
+  );
 
 // GET: Retrieve notifications
 export async function GET(request: NextRequest) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const pageParam = Number(
-      request.nextUrl.searchParams.get("page") ?? "1"
-    );
+    const pageParam = Number(request.nextUrl.searchParams.get("page") ?? "1");
 
     const limitParam = Number(
-      request.nextUrl.searchParams.get("limit") ?? "20"
+      request.nextUrl.searchParams.get("limit") ?? "20",
     );
 
     if (
@@ -46,51 +40,50 @@ export async function GET(request: NextRequest) {
     ) {
       return NextResponse.json(
         { message: "Invalid pagination parameters" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const [notifications, unreadCount, totalCount] =
-      await prisma.$transaction([
-        prisma.notification.findMany({
-          where: {
-            recipientId: userId,
-          },
-          include: {
-            actor: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-            task: {
-              select: {
-                id: true,
-                title: true,
-              },
+    const [notifications, unreadCount, totalCount] = await prisma.$transaction([
+      prisma.notification.findMany({
+        where: {
+          recipientId: userId,
+        },
+        include: {
+          actor: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
             },
           },
-          orderBy: {
-            createdAt: "desc",
+          task: {
+            select: {
+              id: true,
+              title: true,
+            },
           },
-          skip: (pageParam - 1) * limitParam,
-          take: limitParam,
-        }),
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+        skip: (pageParam - 1) * limitParam,
+        take: limitParam,
+      }),
 
-        prisma.notification.count({
-          where: {
-            recipientId: userId,
-            isRead: false,
-          },
-        }),
+      prisma.notification.count({
+        where: {
+          recipientId: userId,
+          isRead: false,
+        },
+      }),
 
-        prisma.notification.count({
-          where: {
-            recipientId: userId,
-          },
-        }),
-      ]);
+      prisma.notification.count({
+        where: {
+          recipientId: userId,
+        },
+      }),
+    ]);
 
     return NextResponse.json({
       message: "Notifications retrieved successfully",
@@ -108,7 +101,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       { message: "Failed to retrieve notifications" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -116,13 +109,10 @@ export async function GET(request: NextRequest) {
 // PATCH: Mark notifications as read
 export async function PATCH(request: NextRequest) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json().catch(() => null);
@@ -134,7 +124,7 @@ export async function PATCH(request: NextRequest) {
           message: "Validation failed",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -170,7 +160,7 @@ export async function PATCH(request: NextRequest) {
     if (result.count === 0) {
       return NextResponse.json(
         { message: "Notification not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -182,7 +172,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(
       { message: "Failed to update notification" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

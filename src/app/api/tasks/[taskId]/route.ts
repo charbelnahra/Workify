@@ -18,7 +18,7 @@ type RouteContext = {
 // GET: Retrieve one task
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 // PATCH: Update task and automatically record activities
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -160,34 +160,40 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       }
 
       // Update only if the user is still a project member.
-      const updateResult = await tx.task.updateMany({
-        where: {
-          id: taskId,
-          project: {
-            members: {
-              some: { userId },
-            },
-          },
-        },
-        data: {
-          title: data.title,
-          description: data.description,
-          status: data.status,
-          priority: data.priority,
-          assigneeId: data.assigneeId,
-          dueDate:
-            data.dueDate === undefined
-              ? undefined
-              : data.dueDate === null
-                ? null
-                : new Date(data.dueDate),
-        },
-      });
+     const updateResult = await tx.task.updateMany({
+  where: {
+    id: taskId,
+    project: {
+      members: {
+        some: { userId },
+      },
+    },
+  },
+  data: {
+    title: data.title,
+    description: data.description,
+    status: data.status,
+    priority: data.priority,
+    assigneeId: data.assigneeId,
+    dueDate:
+      data.dueDate === undefined
+        ? undefined
+        : data.dueDate === null
+          ? null
+          : new Date(data.dueDate),
 
-      if (updateResult.count === 0) {
-        return { error: "TASK_NOT_FOUND" as const };
-      }
+    startDate:
+      data.startDate === undefined
+        ? undefined
+        : data.startDate === null
+          ? null
+          : new Date(data.startDate),
+  },
+});
 
+if (updateResult.count === 0) {
+  return { error: "TASK_NOT_FOUND" as const };
+}
       // Reorder tasks when their status or position changes.
       const newStatus = data.status ?? existingTask.status;
 
@@ -204,14 +210,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
             select: { id: true },
           });
 
-          await Promise.all(
-            oldColumnTasks.map((task, index) =>
-              tx.task.updateMany({
-                where: { id: task.id },
-                data: { position: index },
-              }),
-            ),
-          );
+          for (const [index, task] of oldColumnTasks.entries()) {
+            await tx.task.update({
+              where: { id: task.id },
+              data: { position: index },
+            });
+          }
         }
 
         // Get the destination column without the moved task.
@@ -242,14 +246,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         reorderedTasks.splice(safePosition, 0, { id: taskId });
 
         // Save the new positions.
-        await Promise.all(
-          reorderedTasks.map((task, index) =>
-            tx.task.updateMany({
-              where: { id: task.id },
-              data: { position: index },
-            }),
-          ),
-        );
+        for (const [index, task] of reorderedTasks.entries()) {
+          await tx.task.update({
+            where: { id: task.id },
+            data: { position: index },
+          });
+        }
       }
 
       const updatedTask = await tx.task.findUniqueOrThrow({
@@ -487,10 +489,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 }
 
-// DELETE: Delete task
+// DELETE: Delete task and reorder remaining tasks
 export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -516,12 +518,11 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
           id: true,
           title: true,
           projectId: true,
+          status: true,
         },
       });
 
-      if (!task) {
-        return null;
-      }
+      if (!task) return null;
 
       const deleted = await tx.task.deleteMany({
         where: {
@@ -534,7 +535,26 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
         },
       });
 
-      return deleted.count > 0 ? task : null;
+      if (deleted.count === 0) return null;
+
+      // Reorder the remaining tasks in the same column.
+      const remainingTasks = await tx.task.findMany({
+        where: {
+          projectId: task.projectId,
+          status: task.status,
+        },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true },
+      });
+
+      for (const [index, remainingTask] of remainingTasks.entries()) {
+        await tx.task.update({
+          where: { id: remainingTask.id },
+          data: { position: index },
+        });
+      }
+
+      return task;
     });
 
     if (!result) {

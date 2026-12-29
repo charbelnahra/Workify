@@ -1,17 +1,13 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUserId } from "@/lib/auth";
 
 export async function PATCH(request: NextRequest) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const result = await prisma.notification.updateMany({
@@ -33,7 +29,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json(
       { message: "Failed to update notifications" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

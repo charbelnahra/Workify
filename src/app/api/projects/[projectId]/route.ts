@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -6,10 +5,7 @@ import { getAuthenticatedUserId } from "@/lib/auth";
 
 import { z } from "zod";
 
-import {
-  broadcastToProject,
-  removeProjectRoom,
-} from "@/websocket/events";
+import { broadcastToProject, removeProjectRoom } from "@/websocket/events";
 
 // ==========================================
 // VALIDATION
@@ -19,23 +15,13 @@ const projectIdSchema = z.string().uuid("Invalid project ID");
 
 const updateProjectSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(2)
-      .max(100)
-      .optional(),
+    name: z.string().trim().min(2).max(100).optional(),
 
-    description: z
-      .string()
-      .trim()
-      .max(500)
-      .nullable()
-      .optional(),
+    description: z.string().trim().max(500).nullable().optional(),
   })
   .refine(
     (data) => Object.keys(data).length > 0,
-    "At least one field must be provided"
+    "At least one field must be provided",
   );
 
 type RouteContext = {
@@ -48,18 +34,12 @@ type RouteContext = {
 // GET: RETRIEVE PROJECT DETAILS
 // ==========================================
 
-export async function GET(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function GET(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -67,7 +47,7 @@ export async function GET(
     if (!projectIdSchema.safeParse(projectId).success) {
       return NextResponse.json(
         { message: "Invalid project ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -108,7 +88,7 @@ export async function GET(
     if (!project) {
       return NextResponse.json(
         { message: "Project not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -121,7 +101,7 @@ export async function GET(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -130,18 +110,12 @@ export async function GET(
 // PATCH: UPDATE PROJECT (OWNER ONLY)
 // ==========================================
 
-export async function PATCH(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -149,7 +123,7 @@ export async function PATCH(
     if (!projectIdSchema.safeParse(projectId).success) {
       return NextResponse.json(
         { message: "Invalid project ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -162,7 +136,7 @@ export async function PATCH(
           message: "Please provide valid project information",
           errors: validation.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -180,7 +154,7 @@ export async function PATCH(
         {
           message: "Project not found or you are not the owner",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -191,7 +165,7 @@ export async function PATCH(
     if (!project) {
       return NextResponse.json(
         { message: "Project not found" },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -210,7 +184,7 @@ export async function PATCH(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }
@@ -219,18 +193,12 @@ export async function PATCH(
 // DELETE: DELETE PROJECT (OWNER ONLY)
 // ==========================================
 
-export async function DELETE(
-  request: NextRequest,
-  context: RouteContext
-) {
+export async function DELETE(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
     const { projectId } = await context.params;
@@ -238,7 +206,7 @@ export async function DELETE(
     if (!projectIdSchema.safeParse(projectId).success) {
       return NextResponse.json(
         { message: "Invalid project ID" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -255,7 +223,7 @@ export async function DELETE(
         {
           message: "Project not found or you are not the owner",
         },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -276,7 +244,7 @@ export async function DELETE(
 
     return NextResponse.json(
       { message: "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

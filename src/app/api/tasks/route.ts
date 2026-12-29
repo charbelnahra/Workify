@@ -13,6 +13,7 @@ const createTaskSchema = z.object({
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).optional(),
   assigneeId: z.string().uuid().nullable().optional(),
   dueDate: z.string().datetime().nullable().optional(),
+  startDate: z.string().datetime().nullable().optional(),
 });
 
 // GET: List tasks for a project or all calendar tasks.
@@ -104,9 +105,7 @@ export async function GET(request: NextRequest) {
         projectId: {
           in: projectIds,
         },
-        dueDate: {
-          not: null,
-        },
+        OR: [{ startDate: { not: null } }, { dueDate: { not: null } }],
       },
       include: {
         assignee: {
@@ -140,9 +139,7 @@ export async function GET(request: NextRequest) {
           },
         },
       },
-      orderBy: {
-        dueDate: "asc",
-      },
+      orderBy: [{ startDate: "asc" }, { dueDate: "asc" }],
     });
 
     return NextResponse.json({
@@ -222,6 +219,7 @@ export async function POST(request: NextRequest) {
           status: data.status ?? "TODO",
           priority: data.priority ?? "MEDIUM",
           dueDate: data.dueDate == null ? null : new Date(data.dueDate),
+          startDate: data.startDate ? new Date(data.startDate) : null,
 
           project: {
             connect: {

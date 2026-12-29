@@ -49,7 +49,7 @@ async function getAccessibleTask(taskId: string, userId: string) {
 // GET: Retrieve task activity history
 export async function GET(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
 // POST: Create a task activity
 export async function POST(request: NextRequest, context: RouteContext) {
   try {
-    const userId = getAuthenticatedUserId(request);
+    const userId = await getAuthenticatedUserId(request);
 
     if (!userId) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });

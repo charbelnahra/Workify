@@ -18,6 +18,8 @@ export const createTaskSchema = z.object({
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "URGENT"]).default("MEDIUM"),
 
   dueDate: z.string().datetime().nullable().optional(),
+
+  startDate: z.string().datetime().optional().nullable(),
 });
 
 export const updateTaskSchema = z.object({
@@ -32,6 +34,8 @@ export const updateTaskSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "DONE"]).optional(),
 
   dueDate: z.string().datetime().nullable().optional(),
+
+  startDate: z.string().datetime().optional().nullable(),
 
   position: z.number().int().min(0).optional(),
 });

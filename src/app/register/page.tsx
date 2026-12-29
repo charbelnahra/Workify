@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -45,7 +44,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen bg-[#F5F6FA]">
+    <main className="flex min-h-screen bg-[#F5F6FA] transition-colors dark:bg-slate-950">
       {/* Left branding section */}
       <section className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#202C45] p-12 text-white lg:flex">
         <div className="relative z-10 flex items-center gap-3">
@@ -58,9 +57,7 @@ export default function RegisterPage() {
               priority
             />
           </div>
-          <span className="text-2xl font-bold tracking-tight">
-            Workify
-          </span>
+          <span className="text-2xl font-bold tracking-tight">Workify</span>
         </div>
 
         <div className="relative z-10 max-w-lg">
@@ -73,8 +70,8 @@ export default function RegisterPage() {
           </h1>
 
           <p className="mt-6 text-lg leading-8 text-slate-300">
-            Bring your projects, tasks, and team together.
-            Stay organized and keep every project moving forward.
+            Bring your projects, tasks, and team together. Stay organized and
+            keep every project moving forward.
           </p>
         </div>
 
@@ -100,16 +97,16 @@ export default function RegisterPage() {
                 priority
               />
             </div>
-            <span className="text-2xl font-bold text-[#202C45]">
+            <span className="text-2xl font-bold text-[#202C45] dark:text-slate-100">
               Workify
             </span>
           </div>
 
           <div className="mb-7">
-            <h2 className="text-3xl font-bold tracking-tight text-[#202C45]">
+            <h2 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
               Create your account
             </h2>
-            <p className="mt-2 text-sm text-slate-500">
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Get started with your team on Workify.
             </p>
           </div>
@@ -118,7 +115,7 @@ export default function RegisterPage() {
             <div>
               <label
                 htmlFor="name"
-                className="mb-2 block text-sm font-semibold text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300"
               >
                 Full name
               </label>
@@ -133,14 +130,14 @@ export default function RegisterPage() {
                 maxLength={100}
                 required
                 autoComplete="name"
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="email"
-                className="mb-2 block text-sm font-semibold text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300"
               >
                 Email address
               </label>
@@ -153,14 +150,14 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
             </div>
 
             <div>
               <label
                 htmlFor="password"
-                className="mb-2 block text-sm font-semibold text-slate-700"
+                className="mb-2 block text-sm font-semibold text-slate-700 dark:text-slate-300"
               >
                 Password
               </label>
@@ -175,25 +172,25 @@ export default function RegisterPage() {
                   minLength={8}
                   required
                   autoComplete="new-password"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 pr-20 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 pr-20 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
 
-              <p className="mt-2 text-xs text-slate-400">
+              <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
                 Password must contain at least 8 characters.
               </p>
             </div>
 
             {message && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
                 {message}
               </div>
             )}
@@ -207,11 +204,11 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <p className="mt-7 text-center text-sm text-slate-500">
+          <p className="mt-7 text-center text-sm text-slate-500 dark:text-slate-400">
             Already have an account?{" "}
             <Link
               href="/login"
-              className="font-semibold text-indigo-600 hover:text-indigo-700"
+              className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
             >
               Sign in
             </Link>
