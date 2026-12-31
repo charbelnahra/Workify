@@ -379,9 +379,10 @@ export default function NotificationsPage() {
     <main className="min-h-screen bg-[#F5F6FA] transition-colors duration-200 dark:bg-slate-950">
       {/* HEADER */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3 sm:px-6">
+          {/* LOGO - LEFT */}
           <Link href="/dashboard" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white">
+            <div className="flex h-11 w-11 items-center justify-center">
               <Image
                 src="/favicon.svg"
                 alt="Workify logo"
@@ -396,28 +397,29 @@ export default function NotificationsPage() {
             </span>
           </Link>
 
+          {/* BACK BUTTON - RIGHT */}
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-[#202C45] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#202C45] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#303F60] dark:bg-indigo-600 dark:hover:bg-indigo-500"
           >
-            <ArrowLeft size={16} />
-            <span className="hidden sm:inline">Back to dashboard</span>
-            <span className="sm:hidden">Back</span>
+            <span className="hidden sm:inline">Go to Dashboard</span>
+            <span className="sm:hidden">Dashboard</span>
           </Link>
         </div>
       </header>
-
       <div className="mx-auto max-w-4xl px-5 py-8 sm:px-6 sm:py-10">
         {/* PAGE TITLE */}
         <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E9EDF5] text-[#385F71] dark:bg-slate-800 dark:text-indigo-400">
-              <BellRing size={21} />
-            </div>
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E9EDF5] text-[#385F71] dark:bg-slate-800 dark:text-indigo-400">
+                <BellRing size={21} />
+              </div>
 
-            <h1 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
-              Notifications
-            </h1>
+              <h1 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
+                Notifications
+              </h1>
+            </div>
 
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               Stay up to date with your projects and team activity.
@@ -519,7 +521,6 @@ export default function NotificationsPage() {
               className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#202C45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#303F60] dark:bg-indigo-600 dark:hover:bg-indigo-500"
             >
               Go to dashboard
-              <ArrowUpRight size={16} />
             </Link>
           </div>
         ) : filteredNotifications.length === 0 ? (

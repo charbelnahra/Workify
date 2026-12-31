@@ -9,8 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  ArrowRight,
+  ChevronLeft,
   UserRound,
   Mail,
   CalendarDays,
@@ -413,8 +412,13 @@ export default function ProfilePage() {
         <header>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500">
-                <Settings2 size={22} />
+              <div className="flex h-11 w-11">
+                <button
+                  onClick={() => router.push("/dashboard")}
+                  className="inline-flex items-center gap-2"
+                >
+                  <ChevronLeft size={25} />
+                </button>
               </div>
 
               <div>
@@ -426,13 +430,6 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-
-            <button
-              onClick={() => router.push("/dashboard")}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:border-indigo-500/40 hover:text-indigo-500"
-            >
-              Dashboard
-            </button>
           </div>
         </header>
 
@@ -854,10 +851,6 @@ export default function ProfilePage() {
             </div>
           </section>
         </div>
-
-        <footer className="border-t border-[var(--border)] py-5 text-center text-xs text-[var(--muted)]">
-          Workify Account Settings
-        </footer>
       </div>
 
       {showRemoveAvatarConfirm && (

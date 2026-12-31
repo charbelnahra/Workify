@@ -70,19 +70,6 @@ export default function DashboardHeader({
           {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
         </button>
 
-        {/* CALENDAR */}
-        <Link
-          href="/calendar"
-          title="Calendar"
-          aria-label="Calendar"
-          className={`${actionButton} gap-2 px-0 sm:w-auto sm:px-3`}
-        >
-          <CalendarDays size={18} />
-          <span className="hidden text-sm font-semibold sm:inline">
-            Calendar
-          </span>
-        </Link>
-
         {/* NOTIFICATIONS */}
         <div className="flex h-9 w-9 shrink-0 items-center justify-center sm:h-10 sm:w-10">
           <NotificationBell />
