@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -145,9 +144,7 @@ export default function DashboardAnalytics() {
 
         if (!mounted) return;
 
-        const projects = Array.isArray(result.projects)
-          ? result.projects
-          : [];
+        const projects = Array.isArray(result.projects) ? result.projects : [];
 
         joinedProjectIds = projects
           .map((project: { id: string }) => project.id)
@@ -420,7 +417,10 @@ export default function DashboardAnalytics() {
         <div className={cardClass}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Target className="text-indigo-600 dark:text-indigo-400" size={20} />
+              <Target
+                className="text-indigo-600 dark:text-indigo-400"
+                size={20}
+              />
               <h4 className={headingClass}>Overall completion</h4>
             </div>
 
@@ -435,13 +435,14 @@ export default function DashboardAnalytics() {
                 {completionRate}%
               </p>
 
-              <p className={`mt-1 text-sm ${mutedClass}`}>
-                Tasks completed
-              </p>
+              <p className={`mt-1 text-sm ${mutedClass}`}>Tasks completed</p>
             </div>
 
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 dark:bg-indigo-500/15">
-              <TrendingUp className="text-indigo-600 dark:text-indigo-400" size={30} />
+              <TrendingUp
+                className="text-indigo-600 dark:text-indigo-400"
+                size={30}
+              />
             </div>
           </div>
 
@@ -459,7 +460,9 @@ export default function DashboardAnalytics() {
             />
           </div>
 
-          <div className={`mt-3 flex flex-wrap items-center justify-between gap-2 text-xs ${mutedClass}`}>
+          <div
+            className={`mt-3 flex flex-wrap items-center justify-between gap-2 text-xs ${mutedClass}`}
+          >
             <span>
               {completedTasks} of {totalTasks} tasks completed
             </span>
@@ -470,7 +473,10 @@ export default function DashboardAnalytics() {
         {/* TASK DISTRIBUTION */}
         <div className={cardClass}>
           <div className="flex items-center gap-2">
-            <BarChart3 className="text-indigo-600 dark:text-indigo-400" size={20} />
+            <BarChart3
+              className="text-indigo-600 dark:text-indigo-400"
+              size={20}
+            />
             <h4 className={headingClass}>Task distribution</h4>
           </div>
 
@@ -517,7 +523,10 @@ export default function DashboardAnalytics() {
       {/* PRIORITY BREAKDOWN */}
       <div className={cardClass}>
         <div className="mb-5 flex items-center gap-2">
-          <AlertCircle className="text-indigo-600 dark:text-indigo-400" size={20} />
+          <AlertCircle
+            className="text-indigo-600 dark:text-indigo-400"
+            size={20}
+          />
 
           <div>
             <h4 className={headingClass}>Tasks by priority</h4>
@@ -550,7 +559,10 @@ export default function DashboardAnalytics() {
       <div className={cardClass}>
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <FolderKanban className="text-indigo-600 dark:text-indigo-400" size={20} />
+            <FolderKanban
+              className="text-indigo-600 dark:text-indigo-400"
+              size={20}
+            />
 
             <div>
               <h4 className={headingClass}>Project progress</h4>
@@ -568,7 +580,10 @@ export default function DashboardAnalytics() {
 
         {projects.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center dark:border-slate-700">
-            <FolderKanban className="mx-auto mb-3 text-slate-300 dark:text-slate-600" size={28} />
+            <FolderKanban
+              className="mx-auto mb-3 text-slate-300 dark:text-slate-600"
+              size={28}
+            />
             <p className={`font-medium ${headingClass}`}>No projects yet</p>
             <p className={`mt-1 text-sm ${mutedClass}`}>
               Create a project to start tracking its progress.
@@ -641,40 +656,6 @@ export default function DashboardAnalytics() {
           View all projects
           <ArrowUpRight size={16} />
         </Link>
-      </div>
-
-      {/* WORKSPACE SUMMARY */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 px-5 py-4 dark:border-indigo-900 dark:bg-indigo-950/30">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-white p-2 text-indigo-600 shadow-sm dark:bg-slate-800 dark:text-indigo-400">
-            <Activity size={19} />
-          </div>
-
-          <div>
-            <p className="text-sm font-semibold text-[#202C45] dark:text-slate-100">
-              Workspace overview
-            </p>
-            <p className={`text-xs ${mutedClass}`}>
-              Your projects and tasks at a glance.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex gap-5">
-          <div>
-            <p className="text-lg font-bold text-[#202C45] dark:text-slate-100">
-              {totalProjects}
-            </p>
-            <p className={`text-xs ${mutedClass}`}>Projects</p>
-          </div>
-
-          <div>
-            <p className="text-lg font-bold text-[#202C45] dark:text-slate-100">
-              {totalTasks}
-            </p>
-            <p className={`text-xs ${mutedClass}`}>Tasks</p>
-          </div>
-        </div>
       </div>
     </section>
   );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import NotificationBell from "@/components/notifications/NotificationBell";
-import { CalendarDays, LogOut, UserRound, Moon, Sun } from "lucide-react";
+import { CalendarDays, LogOut, Moon, Sun, Menu } from "lucide-react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 
 type DashboardHeaderProps = {
@@ -14,6 +14,7 @@ type DashboardHeaderProps = {
   pageTitle: string;
   onLogout: () => void;
   loggingOut: boolean;
+  onMenuClick: () => void;
 };
 
 function getInitials(name: string) {
@@ -30,13 +31,31 @@ export default function DashboardHeader({
   pageTitle,
   onLogout,
   loggingOut,
+  onMenuClick,
 }: DashboardHeaderProps) {
   const { theme, toggleTheme } = useTheme();
-  return (
-    <header className="flex h-[76px] items-center justify-between border-b border-slate-200 bg-white px-5 transition-colors duration-200 dark:border-slate-700 dark:bg-slate-900 sm:px-8 lg:px-10">
-      <div></div>
 
-      <div className="flex items-center gap-3">
+  const actionButton =
+    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:bg-slate-700 dark:hover:text-indigo-400 sm:h-10 sm:w-10";
+
+  return (
+    <header className="sticky top-0 z-30 flex min-h-[68px] w-full items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur-md transition-colors duration-200 dark:border-slate-700 dark:bg-slate-900/95 sm:min-h-[76px] sm:gap-4 sm:px-6 lg:px-10">
+      {/* MOBILE MENU + PAGE TITLE */}
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Open navigation menu"
+          title="Open navigation menu"
+          className={`${actionButton} md:hidden`}
+        >
+          <Menu size={20} />
+        </button>
+      </div>
+
+      {/* HEADER ACTIONS */}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {/* THEME */}
         <button
           type="button"
           onClick={toggleTheme}
@@ -46,29 +65,38 @@ export default function DashboardHeader({
           aria-label={
             theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
           }
-          className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] transition hover:border-indigo-500/50 hover:bg-indigo-500/10 hover:text-indigo-500"
+          className={actionButton}
         >
-          {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
         </button>
 
+        {/* CALENDAR */}
         <Link
           href="/calendar"
-          className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+          title="Calendar"
+          aria-label="Calendar"
+          className={`${actionButton} gap-2 px-0 sm:w-auto sm:px-3`}
         >
-          <CalendarDays size={17} />
-          <span className="hidden sm:inline">Calendar</span>
+          <CalendarDays size={18} />
+          <span className="hidden text-sm font-semibold sm:inline">
+            Calendar
+          </span>
         </Link>
 
-        <NotificationBell />
+        {/* NOTIFICATIONS */}
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center sm:h-10 sm:w-10">
+          <NotificationBell />
+        </div>
 
+        {/* PROFILE */}
         <Link
           href="/profile"
-          className="flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-slate-100 dark:hover:bg-slate-800"
           title="View profile"
           aria-label="View profile"
+          className="flex shrink-0 items-center gap-2 rounded-xl p-0.5 transition hover:bg-slate-100 dark:hover:bg-slate-800 sm:gap-3 sm:p-1.5"
         >
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+          <div className="hidden text-right lg:block">
+            <p className="max-w-32 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">
               {user?.name || "User"}
             </p>
             <p className="text-xs text-slate-400 dark:text-slate-500">
@@ -80,23 +108,29 @@ export default function DashboardHeader({
             <img
               src={user.avatarUrl}
               alt={`${user.name}'s profile`}
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-transparent transition hover:ring-indigo-400"
+              className="h-9 w-9 rounded-full object-cover ring-2 ring-transparent transition hover:ring-indigo-400 sm:h-10 sm:w-10"
             />
           ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700 transition hover:ring-2 hover:ring-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-300">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700 transition hover:ring-2 hover:ring-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-300 sm:h-10 sm:w-10">
               {getInitials(user?.name || "User")}
             </div>
           )}
         </Link>
 
+        {/* LOGOUT */}
         <button
+          type="button"
           onClick={onLogout}
           disabled={loggingOut}
-          title="Log out"
+          title={loggingOut ? "Logging out..." : "Log out"}
           aria-label="Log out"
-          className="hidden rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 md:block"
+          className={`${actionButton} hover:!border-red-200 hover:!bg-red-50 hover:!text-red-600 dark:hover:!border-red-900 dark:hover:!bg-red-950/40 dark:hover:!text-red-400 disabled:cursor-not-allowed disabled:opacity-50`}
         >
-          <LogOut size={17} />
+          {loggingOut ? (
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          ) : (
+            <LogOut size={18} />
+          )}
         </button>
       </div>
     </header>

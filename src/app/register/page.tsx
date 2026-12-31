@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -44,9 +45,9 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen bg-[#F5F6FA] transition-colors dark:bg-slate-950">
+    <main className="flex min-h-screen flex-col bg-[#F5F6FA] transition-colors duration-200 lg:flex-row dark:bg-slate-950">
       {/* Left branding section */}
-      <section className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-[#202C45] p-12 text-white lg:flex">
+      <section className="relative flex w-full flex-col gap-7 overflow-hidden bg-[#202C45] p-8 text-white sm:p-10 lg:w-1/2 lg:p-12">
         <div className="relative z-10 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white">
             <Image
@@ -85,23 +86,8 @@ export default function RegisterPage() {
       </section>
 
       {/* Registration section */}
-      <section className="flex flex-1 items-center justify-center px-6 py-12">
+      <section className="flex flex-1 items-center justify-center px-6 py-12 lg:justify-start lg:pl-12 xl:pl-20">
         <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#202C45]">
-              <Image
-                src="/favicon.svg"
-                alt="Workify logo"
-                width={28}
-                height={28}
-                priority
-              />
-            </div>
-            <span className="text-2xl font-bold text-[#202C45] dark:text-slate-100">
-              Workify
-            </span>
-          </div>
-
           <div className="mb-7">
             <h2 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
               Create your account
@@ -178,9 +164,10 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                 </button>
               </div>
 

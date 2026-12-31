@@ -332,28 +332,26 @@ export default function CalendarPage() {
   };
 
   if (!mounted) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--background)]">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--background)]">
-      <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-    </div>
-  );
-}
-
-return (
-  <WorkspaceLayout>
-      <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
-        <main className="mx-auto max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8">
+    <WorkspaceLayout>
+      <div className="min-h-screen w-full min-w-0 max-w-full overflow-x-clip bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
+        <main className="mx-auto w-full min-w-0 max-w-[1600px] overflow-x-clip px-3 pt-2 pb-7 sm:px-6 sm:pt-3 lg:px-8 lg:pt-4">
           {/* Page heading */}
-          <div className="mb-7 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div className="mb-5 flex flex-col justify-between gap-2 lg:flex-row lg:items-end">
             <div>
-              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#385F71] dark:text-indigo-400">
-                <CalendarDays size={17} />
-                Workspace
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold dark:text-indigo-400">
+                <CalendarDays size={20} />
+                <h2 className="text-lg font-bold tracking-tight dark:text-slate-100 sm:text-3xl">
+                  Calendar
+                </h2>
               </div>
-
-              <h1 className="text-3xl font-extrabold tracking-tight text-[#2B4162] dark:text-slate-100 sm:text-4xl">
-                Calendar
-              </h1>
 
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                 Keep track of deadlines and upcoming tasks across your projects.
@@ -519,11 +517,11 @@ return (
               <>
                 {/* Month and week header */}
                 {view !== "day" && (
-                  <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/60">
+                  <div className="grid w-full min-w-0 grid-cols-[repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/60">
                     {weekDays.map((day) => (
                       <div
                         key={day}
-                        className="py-3 text-center text-xs font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500"
+                        className="min-w-0 py-2 text-center text-[9px] font-bold uppercase tracking-wide text-slate-400 sm:py-3 sm:text-xs dark:text-slate-500"
                       >
                         {day}
                       </div>
@@ -534,11 +532,9 @@ return (
                 {/* Calendar grid */}
                 <div
                   className={
-                    view === "month"
-                      ? "grid grid-cols-7"
-                      : view === "week"
-                        ? "grid grid-cols-7"
-                        : "grid grid-cols-1"
+                    view === "month" || view === "week"
+                      ? "grid w-full min-w-0 grid-cols-[repeat(7,minmax(0,1fr))]"
+                      : "grid w-full min-w-0 grid-cols-1"
                   }
                 >
                   {calendarDays.map((day) => {
@@ -549,7 +545,7 @@ return (
                     return (
                       <div
                         key={day.toISOString()}
-                        className={`min-h-[145px] border-b border-r border-slate-100 p-2 transition dark:border-slate-700 sm:min-h-[170px] sm:p-3 ${
+                        className={`min-h-[90px] min-w-0 overflow-hidden border-b border-r border-slate-100 p-1 transition dark:border-slate-700 sm:min-h-[145px] sm:p-2 ${
                           outsideMonth
                             ? "bg-slate-50/60 dark:bg-slate-900/40"
                             : "bg-white dark:bg-slate-800"
@@ -561,7 +557,7 @@ return (
                               setCurrentDate(day);
                               setView("day");
                             }}
-                            className={`flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm font-semibold transition ${
+                            className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold transition sm:h-8 sm:min-w-8 sm:px-2 sm:text-sm ${
                               isToday(day)
                                 ? "bg-[#2B4162] text-white dark:bg-indigo-600"
                                 : outsideMonth
@@ -577,104 +573,126 @@ return (
                               {format(day, "EEEE")}
                             </span>
                           )}
-
-                          {dayTasks.length > 0 && view !== "day" && (
-                            <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">
-                              {dayTasks.length}{" "}
-                              {dayTasks.length === 1 ? "task" : "tasks"}
-                            </span>
-                          )}
                         </div>
 
                         <div className="space-y-1.5">
-                          {dayTasks
-                            .slice(0, view === "month" ? 3 : 100)
-                            .map((task) => {
-                              const priority = priorityStyles[task.priority];
+                          {/* Full task cards remain visible on desktop in month view,
+                              and on all screen sizes in week/day views. */}
+                          <div
+                            className={
+                              view === "month" ? "hidden sm:block" : "block"
+                            }
+                          >
+                            {dayTasks
+                              .slice(0, view === "month" ? 3 : 100)
+                              .map((task) => {
+                                const priority = priorityStyles[task.priority];
 
-                              const isOverdue =
-                                task.status !== "DONE" &&
-                                !!task.dueDate &&
-                                new Date(task.dueDate) < startOfDay(new Date());
+                                const isOverdue =
+                                  task.status !== "DONE" &&
+                                  !!task.dueDate &&
+                                  new Date(task.dueDate) <
+                                    startOfDay(new Date());
 
-                              return (
-                                <button
-                                  key={task.id}
-                                  onClick={() => setSelectedTaskId(task.id)}
-                                  title={`${task.title} · ${task.project?.name ?? "Project"} · ${priority.label}`}
-                                  className={`w-full rounded-lg border px-2 py-1.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm ${
-                                    priority.color
-                                  } ${
-                                    task.status === "DONE" ? "opacity-60" : ""
-                                  }`}
-                                >
-                                  <div className="flex items-start gap-1.5">
-                                    <span
-                                      className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${priority.dot}`}
-                                    />
+                                return (
+                                  <button
+                                    key={task.id}
+                                    onClick={() => setSelectedTaskId(task.id)}
+                                    title={`${task.title} · ${task.project?.name ?? "Project"} · ${priority.label}`}
+                                    className={`w-full min-w-0 overflow-hidden rounded-md border px-1 py-1 text-left transition hover:shadow-sm sm:rounded-lg sm:px-2 sm:py-1.5 ${
+                                      priority.color
+                                    } ${task.status === "DONE" ? "opacity-60" : ""}`}
+                                  >
+                                    <div className="flex items-start gap-1.5">
+                                      <span
+                                        className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${priority.dot}`}
+                                      />
 
-                                    <div className="min-w-0 flex-1">
-                                      <p
-                                        className={`truncate text-[11px] font-semibold ${
-                                          task.status === "DONE"
-                                            ? "line-through"
-                                            : ""
-                                        }`}
-                                      >
-                                        {task.title}
-                                      </p>
+                                      <div className="min-w-0 flex-1">
+                                        <p
+                                          className={`truncate text-[9px] font-semibold leading-tight sm:text-[11px] ${
+                                            task.status === "DONE"
+                                              ? "line-through"
+                                              : ""
+                                          }`}
+                                        >
+                                          {task.title}
+                                        </p>
 
-                                      {view !== "month" && (
-                                        <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
-                                          <span className="truncate">
-                                            {task.project?.name}
+                                        {view !== "month" && (
+                                          <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] opacity-75">
+                                            <span className="truncate">
+                                              {task.project?.name}
+                                            </span>
+
+                                            {task.assignee && (
+                                              <>
+                                                <span>·</span>
+                                                <span className="truncate">
+                                                  {task.assignee.name}
+                                                </span>
+                                              </>
+                                            )}
+                                          </div>
+                                        )}
+
+                                        {isOverdue && (
+                                          <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
+                                            Overdue
                                           </span>
-
-                                          {task.assignee && (
-                                            <>
-                                              <span>·</span>
-                                              <span className="truncate">
-                                                {task.assignee.name}
-                                              </span>
-                                            </>
-                                          )}
-                                        </div>
-                                      )}
-
-                                      {isOverdue && (
-                                        <span className="mt-1 block text-[9px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
-                                          Overdue
-                                        </span>
-                                      )}
+                                        )}
+                                      </div>
                                     </div>
-                                  </div>
-                                </button>
-                              );
-                            })}
+                                  </button>
+                                );
+                              })}
 
-                          {view === "month" && dayTasks.length > 3 && (
-                            <button
-                              onClick={() => {
-                                setCurrentDate(day);
-                                setView("day");
-                              }}
-                              className="w-full rounded-md px-2 py-1 text-left text-[10px] font-bold text-[#385F71] transition hover:bg-slate-100 dark:text-indigo-400 dark:hover:bg-slate-700"
-                            >
-                              +{dayTasks.length - 3} more
-                            </button>
-                          )}
+                            {view === "month" && dayTasks.length > 3 && (
+                              <button
+                                onClick={() => {
+                                  setCurrentDate(day);
+                                  setView("day");
+                                }}
+                                className="w-full rounded-md px-2 py-1 text-left text-[10px] font-bold text-[#385F71] transition hover:bg-slate-100 dark:text-indigo-400 dark:hover:bg-slate-700"
+                              >
+                                +{dayTasks.length - 3} more
+                              </button>
+                            )}
 
-                          {view === "day" && dayTasks.length === 0 && (
-                            <div className="flex min-h-[250px] items-center justify-center">
-                              <div className="text-center">
-                                <CalendarDays
-                                  size={28}
-                                  className="mx-auto mb-2 text-slate-200 dark:text-slate-600"
-                                />
-                                <p className="text-sm text-slate-400 dark:text-slate-500">
-                                  No tasks due on this day
-                                </p>
+                            {view === "day" && dayTasks.length === 0 && (
+                              <div className="flex min-h-[250px] items-center justify-center">
+                                <div className="text-center">
+                                  <CalendarDays
+                                    size={28}
+                                    className="mx-auto mb-2 text-slate-200 dark:text-slate-600"
+                                  />
+                                  <p className="text-sm text-slate-400 dark:text-slate-500">
+                                    No tasks due on this day
+                                  </p>
+                                </div>
                               </div>
+                            )}
+                          </div>
+
+                          {/* On mobile, show priority-colored dots instead of task cards. */}
+                          {view === "month" && (
+                            <div className="flex flex-wrap justify-center gap-1 pt-1 sm:hidden">
+                              {dayTasks.slice(0, 12).map((task) => (
+                                <span
+                                  key={task.id}
+                                  title={`${task.title} · ${priorityStyles[task.priority].label}`}
+                                  aria-label={`${task.title}, ${priorityStyles[task.priority].label} priority`}
+                                  className={`h-2 w-2 rounded-full ${
+                                    priorityStyles[task.priority].dot
+                                  }`}
+                                />
+                              ))}
+
+                              {dayTasks.length > 12 && (
+                                <span className="text-[9px] font-semibold text-slate-500 dark:text-slate-400">
+                                  +{dayTasks.length - 12}
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>

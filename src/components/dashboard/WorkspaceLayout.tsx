@@ -52,11 +52,26 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const currentPage = pageConfig[pathname] || {
     title: pathname === "/profile" ? "My Profile" : "Workspace",
     activePage: "overview" as const,
   };
+
+  // Close mobile navigation whenever the route changes.
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  // Prevent background scrolling while the mobile drawer is open.
+  useEffect(() => {
+    document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,7 +165,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   return (
     <WorkspaceContext.Provider value={{ user }}>
       <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
-        <div className="flex min-h-screen">
+        <div className="flex min-h-screen w-full">
           <DashboardSidebar
             user={user}
             activePage={currentPage.activePage}
@@ -159,6 +174,8 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
             }}
             onLogout={handleLogout}
             loggingOut={loggingOut}
+            mobileOpen={mobileMenuOpen}
+            onClose={() => setMobileMenuOpen(false)}
           />
 
           <div className="min-w-0 flex-1">
@@ -167,6 +184,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
               pageTitle={currentPage.title}
               onLogout={handleLogout}
               loggingOut={loggingOut}
+              onMenuClick={() => setMobileMenuOpen(true)}
             />
 
             {error && (
@@ -175,7 +193,7 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
               </div>
             )}
 
-            <div className="mx-auto max-w-[1400px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+            <div className="mx-auto w-full max-w-[1400px] min-w-0 px-4 pt-3 pb-5 sm:px-6 sm:pt-4 sm:pb-7 lg:px-10 lg:pt-5 lg:pb-10">
               {children}
             </div>
           </div>

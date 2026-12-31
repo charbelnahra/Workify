@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -278,6 +278,15 @@ export default function TaskDetailsModal({
   const [editingChecklistId, setEditingChecklistId] = useState("");
   const [editingChecklistTitle, setEditingChecklistTitle] = useState("");
   const [deletingChecklistId, setDeletingChecklistId] = useState("");
+
+  // Jump straight to the edit form when editing starts.
+  const editFormRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (editing && activeTab === "details") {
+      editFormRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [editing, activeTab]);
 
   function populateEditForm(currentTask: Task) {
     setEditTitle(currentTask.title);
@@ -1106,7 +1115,9 @@ export default function TaskDetailsModal({
     }
   }
 
-  const handleCreateSubtask = async () => {
+  const handleCreateSubtask = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
     if (!newSubtaskTitle.trim()) {
       setSubtaskError("Please enter a subtask title.");
       return;
@@ -1259,7 +1270,11 @@ export default function TaskDetailsModal({
     }
   }
 
-  const handleCreateChecklistItem = async () => {
+  const handleCreateChecklistItem = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
     if (!newChecklistTitle.trim()) {
       setChecklistError("Please enter a checklist item title.");
       return;
@@ -1570,24 +1585,24 @@ export default function TaskDetailsModal({
 
   return (
     <div
-      className="task-details-modal fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm sm:p-6"
+      className="task-details-modal fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div className="flex h-[96dvh] max-h-[96dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
         {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-          <div>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-3 py-3 sm:px-6 sm:py-5">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
               Task details
             </p>
-            <h2 className="mt-1 text-lg font-bold text-slate-900">
+            <h2 className="mt-1 truncate text-base font-bold text-slate-900 sm:text-lg">
               {task?.project?.name || "Project"}
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {task && !loading && (
               <>
                 <button
@@ -1597,7 +1612,7 @@ export default function TaskDetailsModal({
                     setDeleteError("");
                   }}
                   disabled={deleting}
-                  className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                  className="rounded-lg border border-red-200 px-2 py-2 text-[11px] font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 sm:px-3 sm:text-xs"
                 >
                   Delete task
                 </button>
@@ -1605,11 +1620,14 @@ export default function TaskDetailsModal({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!editing) populateEditForm(task);
+                    if (!editing) {
+                      populateEditForm(task);
+                      setActiveTab("details");
+                    }
                     setEditError("");
                     setEditing((previous) => !previous);
                   }}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                  className="rounded-lg border border-slate-200 px-2 py-2 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 sm:px-3 sm:text-xs"
                 >
                   {editing ? "Cancel editing" : "Edit task"}
                 </button>
@@ -1628,7 +1646,7 @@ export default function TaskDetailsModal({
         </div>
 
         {/* CONTENT */}
-        <div className="overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6">
           {showDeleteConfirmation && (
             <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-5">
               <div className="flex items-start gap-3">
@@ -1804,7 +1822,7 @@ export default function TaskDetailsModal({
                 <div className="space-y-8">
                   {!editing && (
                     <section>
-                      <h3 className="text-2xl font-bold tracking-tight text-slate-900">
+                      <h3 className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
                         {task.title}
                       </h3>
 
@@ -1827,7 +1845,7 @@ export default function TaskDetailsModal({
                   )}
 
                   {/* TASK LABELS */}
-                  <section className="rounded-xl border border-slate-100 p-5">
+                  <section className="rounded-xl border border-slate-100 p-3 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className="rounded-lg bg-indigo-50 p-2 text-indigo-600">
@@ -2052,7 +2070,7 @@ export default function TaskDetailsModal({
                         type="button"
                         onClick={handleAddDependency}
                         disabled={!selectedDependencyId || dependencyLoading}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                       >
                         {dependencyLoading ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -2087,7 +2105,7 @@ export default function TaskDetailsModal({
                         dependencies.map((dependency) => (
                           <div
                             key={dependency.id}
-                            className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-4"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 sm:gap-3 sm:p-4"
                           >
                             <div className="flex min-w-0 items-center gap-3">
                               <Link2 className="h-4 w-4 shrink-0 text-slate-400" />
@@ -2256,7 +2274,7 @@ export default function TaskDetailsModal({
                                         title: editingSubtaskTitle.trim(),
                                       });
                                     }}
-                                    className="flex gap-2"
+                                    className="flex flex-wrap gap-2 sm:flex-nowrap"
                                   >
                                     <input
                                       value={editingSubtaskTitle}
@@ -2272,14 +2290,14 @@ export default function TaskDetailsModal({
                                     />
                                     <button
                                       type="submit"
-                                      className="text-xs font-semibold text-indigo-600"
+                                      className="shrink-0 px-2 py-2 text-xs font-semibold text-indigo-600"
                                     >
                                       Save
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setEditingSubtaskId("")}
-                                      className="text-xs text-slate-400"
+                                      className="shrink-0 px-2 py-2 text-xs text-slate-400"
                                     >
                                       Cancel
                                     </button>
@@ -2537,7 +2555,7 @@ export default function TaskDetailsModal({
 
                     <form
                       onSubmit={handleCreateChecklistItem}
-                      className="mt-4 flex gap-2"
+                      className="mt-4 flex items-center gap-2"
                     >
                       <input
                         value={newChecklistTitle}
@@ -2568,7 +2586,7 @@ export default function TaskDetailsModal({
 
                   {/* EDIT TASK */}
                   {editing ? (
-                    <section>
+                    <section ref={editFormRef}>
                       <h3 className="mb-5 text-lg font-bold text-slate-900">
                         Edit task
                       </h3>
@@ -2700,7 +2718,7 @@ export default function TaskDetailsModal({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
+                        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end sm:gap-3">
                           <button
                             type="button"
                             onClick={() => {
@@ -2834,7 +2852,7 @@ export default function TaskDetailsModal({
                         <button
                           type="submit"
                           disabled={!selectedFile || uploading}
-                          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                         >
                           {uploading ? (
                             <>
@@ -2905,7 +2923,7 @@ export default function TaskDetailsModal({
                         attachments.map((attachment) => (
                           <div
                             key={attachment.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 p-4 transition hover:border-indigo-100 hover:bg-slate-50/70"
+                            className="flex flex-col gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-indigo-100 hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between sm:p-4"
                           >
                             <div className="flex min-w-0 items-center gap-3">
                               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -3063,7 +3081,7 @@ export default function TaskDetailsModal({
                         className={`${inputClass} resize-none`}
                       />
 
-                      <div className="mt-3 flex items-center justify-between">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                         <p className="text-xs text-slate-400">
                           {commentText.length}/2000 characters
                         </p>
@@ -3071,7 +3089,7 @@ export default function TaskDetailsModal({
                         <button
                           type="submit"
                           disabled={submitting || !commentText.trim()}
-                          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="w-full rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                         >
                           {submitting ? "Posting..." : "Post comment"}
                         </button>

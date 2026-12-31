@@ -169,35 +169,36 @@ function OverviewContent() {
   return (
     <>
       {/* WELCOME */}
-      <section className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-        <div>
-          <p className="mb-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+      <section className="mb-7 flex flex-col gap-4 sm:mb-9 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+        <div className="min-w-0">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-indigo-600 dark:text-indigo-400 sm:text-sm">
             YOUR PRODUCTIVITY SPACE
           </p>
 
-          <h2 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100 sm:text-[34px]">
+          <h2 className="text-2xl font-bold tracking-tight text-[#202C45] dark:text-slate-100 sm:text-3xl lg:text-[34px]">
             Good to see you, {user?.name?.split(" ")[0] || "there"}!
           </h2>
 
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 sm:text-base">
+          <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400 sm:text-base">
             Here's an overview of your workspace and projects.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
           <button
             type="button"
             onClick={() => fetchDashboardData(true)}
             disabled={loading || refreshing}
             title="Refresh dashboard"
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:bg-slate-700 dark:hover:text-indigo-400"
+            aria-label="Refresh dashboard"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:bg-slate-700"
           >
             <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
           </button>
 
           <Link
             href="/my-projects?create=1"
-            className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 active:scale-[0.98]"
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 active:scale-[0.98] sm:flex-none sm:px-5"
           >
             <Plus size={18} />
             Create project
@@ -221,7 +222,7 @@ function OverviewContent() {
       )}
 
       {/* STATISTICS */}
-      <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mb-7 grid grid-cols-2 gap-3 sm:mb-8 sm:gap-4 xl:grid-cols-4">
         {[
           {
             label: "Total projects",
@@ -261,7 +262,7 @@ function OverviewContent() {
           return (
             <div
               key={stat.label}
-              className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800"
+              className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800 sm:p-5"
             >
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
@@ -269,13 +270,13 @@ function OverviewContent() {
                 </p>
 
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${stat.color}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${stat.color}`}
                 >
                   <Icon size={21} />
                 </span>
               </div>
 
-              <p className="mt-3 text-3xl font-bold text-[#202C45] dark:text-slate-100">
+              <p className="mt-3 break-words text-2xl font-bold text-[#202C45] dark:text-slate-100 sm:text-3xl">
                 {loading ? "—" : stat.value}
               </p>
 
@@ -288,7 +289,7 @@ function OverviewContent() {
       </section>
 
       {/* OVERALL PROGRESS */}
-      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800 sm:p-7">
+      <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800 sm:p-7">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
@@ -354,7 +355,7 @@ function OverviewContent() {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {[1, 2].map((item) => (
               <div
                 key={item}
@@ -386,7 +387,7 @@ function OverviewContent() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {progressData.projects.map((project) => {
               const progress = Math.min(
                 100,
@@ -397,7 +398,7 @@ function OverviewContent() {
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
-                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:hover:border-indigo-500"
+                  className="group rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:hover:border-indigo-500"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -463,10 +464,10 @@ function OverviewContent() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 sm:gap-4">
           <Link
             href="/my-projects?create=1"
-            className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:hover:border-indigo-500"
+            className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm transition hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg dark:border-slate-700 dark:bg-slate-800 dark:hover:border-indigo-500"
           >
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
               <Plus size={23} />
@@ -542,7 +543,7 @@ function OverviewContent() {
       <RecentlyOpenedProjects />
 
       {/* PROJECTS SHORTCUT */}
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">

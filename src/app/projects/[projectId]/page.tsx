@@ -43,6 +43,7 @@ import {
   useSensor,
   useSensors,
   useDroppable,
+  TouchSensor,
   type DragEndEvent,
 } from "@dnd-kit/core";
 
@@ -191,7 +192,7 @@ function SortableTaskCard({
         {...listeners}
         onClick={(event) => event.stopPropagation()}
         aria-label="Drag task"
-        className="absolute right-2 top-2 z-10 cursor-grab rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 active:cursor-grabbing dark:hover:bg-slate-700 dark:hover:text-indigo-400"
+        className="absolute right-2 top-2 z-10 cursor-grab touch-none rounded-md p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600 active:cursor-grabbing dark:hover:bg-slate-700 dark:hover:text-indigo-400"
       >
         <GripVertical size={18} />
       </button>
@@ -408,6 +409,12 @@ function ProjectPageContent() {
     useSensor(PointerSensor, {
       activationConstraint: {
         distance: 8,
+      },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 150,
+        tolerance: 5,
       },
     }),
     useSensor(KeyboardSensor, {
@@ -1021,7 +1028,7 @@ function ProjectPageContent() {
   return (
     <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-3 sm:px-8">
           <Link href="/dashboard" className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center">
               <Image src="/favicon.svg" alt="Workify" width={28} height={28} />
@@ -1032,7 +1039,7 @@ function ProjectPageContent() {
             </span>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <button
               type="button"
               onClick={toggleTheme}
@@ -1081,7 +1088,7 @@ function ProjectPageContent() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
               {currentUserId === project.owner?.id && (
                 <>
                   <button
@@ -1575,13 +1582,13 @@ function ProjectPageContent() {
           </div>
 
           <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
               <input
                 type="text"
                 placeholder="Search tasks by title or description..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:bg-slate-800"
+                className="col-span-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:bg-slate-800"
               />
 
               <select
@@ -1688,7 +1695,7 @@ function ProjectPageContent() {
             collisionDetection={closestCorners}
             onDragEnd={handleDragEnd}
           >
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+            <div className="flex items-start gap-4 overflow-x-auto pb-4 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:gap-5 lg:overflow-visible lg:pb-0">
               {columns.map((column) => {
                 const columnTasks = sortedTasks.filter(
                   (task) => task.status === column.id,
@@ -1697,7 +1704,7 @@ function ProjectPageContent() {
                 return (
                   <div
                     key={column.id}
-                    className="min-w-0 rounded-2xl border border-slate-200/80 bg-slate-100 p-3 dark:border-slate-700 dark:bg-slate-800 sm:p-4"
+                    className="w-[85vw] max-w-[360px] shrink-0 snap-start rounded-2xl border border-slate-200/80 bg-slate-100 p-3 dark:border-slate-700 dark:bg-slate-800 sm:w-[360px] sm:p-4 lg:w-auto lg:max-w-none lg:shrink"
                   >
                     <div className="mb-4 flex items-center justify-between px-1">
                       <div className="flex min-w-0 items-center gap-2.5">

@@ -139,6 +139,25 @@ function ProjectTimelineContent() {
   const router = useRouter();
 
   const projectId = params.projectId as string;
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 639px)");
+
+    const updateScreenSize = () => {
+      setIsMobile(mediaQuery.matches);
+    };
+
+    updateScreenSize();
+    mediaQuery.addEventListener("change", updateScreenSize);
+
+    return () => {
+      mediaQuery.removeEventListener("change", updateScreenSize);
+    };
+  }, []);
+
+  const dayWidth = isMobile ? 42 : DAY_WIDTH;
+  const taskColumnWidth = isMobile ? 150 : TASK_COLUMN_WIDTH;
 
   const [project, setProject] = useState<Project | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -360,7 +379,7 @@ function ProjectTimelineContent() {
 
           if (!drag.moved) return;
 
-          const delta = Math.round((event.clientX - drag.startX) / DAY_WIDTH);
+          const delta = Math.round((event.clientX - drag.startX) / dayWidth);
 
           if (delta !== 0) {
             suppressClickRef.current = true;
@@ -380,10 +399,10 @@ function ProjectTimelineContent() {
         }}
         title={`${task.title}\nStart: ${start}\nDue: ${end}`}
         aria-label={`${task.title}, ${start} to ${end}`}
-        className={`absolute top-7 h-6 rounded-md shadow-sm transition hover:brightness-110 active:cursor-grabbing ${getTaskColor(task.id, tasks)}`}
+        className={`absolute top-7 h-6 touch-none rounded-md shadow-sm transition hover:brightness-110 active:cursor-grabbing ${getTaskColor(task.id, tasks)}`}
         style={{
-          left: visibleStart * DAY_WIDTH + 4,
-          width: Math.max(12, visibleDuration * DAY_WIDTH - 8),
+          left: visibleStart * dayWidth + 3,
+          width: Math.max(10, visibleDuration * dayWidth - 6),
           cursor: "grab",
         }}
       />
@@ -416,18 +435,16 @@ function ProjectTimelineContent() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100 sm:px-8">
+    <main className="min-h-screen bg-slate-50 px-3 py-5 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100 sm:px-8 sm:py-8">
       <div className="mx-auto max-w-[1600px] space-y-7">
         {/* Header */}
         <div>
           <button
             onClick={() => router.push(`/projects/${projectId}`)}
-            className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400"
+            className="mb-5 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500/40 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400"
           >
-            <ArrowLeft size={17} />
             Back to project
           </button>
-
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
@@ -455,39 +472,39 @@ function ProjectTimelineContent() {
         </div>
 
         {/* Statistics */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Total tasks
             </p>
-            <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
+            <p className="mt-2 text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">
               {tasks.length}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Scheduled
             </p>
-            <p className="mt-2 text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+            <p className="mt-2 text-xl font-bold text-indigo-600 dark:text-indigo-400 sm:text-2xl">
               {scheduledTasks.length}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Unscheduled
             </p>
-            <p className="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">
+            <p className="mt-2 text-xl font-bold text-amber-600 dark:text-amber-400 sm:text-2xl">
               {unscheduledTasks.length}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 dark:border-slate-700 dark:bg-slate-900">
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Completed
             </p>
-            <p className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+            <p className="mt-2 text-xl font-bold text-emerald-600 dark:text-emerald-400 sm:text-2xl">
               {tasks.filter((task) => task.status === "DONE").length}
             </p>
           </div>
@@ -495,7 +512,7 @@ function ProjectTimelineContent() {
 
         {/* Timeline */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-200 p-5 dark:border-slate-700 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-4 border-b border-slate-200 p-3 sm:p-5 dark:border-slate-700 sm:flex-row sm:items-center">
             <div>
               <h2 className="font-bold text-slate-900 dark:text-slate-100">
                 Project schedule
@@ -507,11 +524,11 @@ function ProjectTimelineContent() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <div className="flex rounded-xl border border-slate-200 p-1 dark:border-slate-700">
                 <button
                   onClick={() => setViewMode("week")}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  className={`rounded-lg px-2 sm:px-3 py-1.5 text-sm font-medium transition ${
                     viewMode === "week"
                       ? "bg-indigo-600 text-white"
                       : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -522,7 +539,7 @@ function ProjectTimelineContent() {
 
                 <button
                   onClick={() => setViewMode("month")}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  className={`rounded-lg px-2 sm:px-3 py-1.5 text-sm font-medium transition ${
                     viewMode === "month"
                       ? "bg-indigo-600 text-white"
                       : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -541,15 +558,8 @@ function ProjectTimelineContent() {
               </button>
 
               <button
-                onClick={fitAllTasks}
-                className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
-              >
-                Fit all tasks
-              </button>
-
-              <button
                 onClick={goToToday}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded-lg border border-slate-200 px-2 sm:px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 Today
               </button>
@@ -581,17 +591,17 @@ function ProjectTimelineContent() {
           </div>
 
           {/* Date grid */}
-          <div className="overflow-x-auto">
+          <div className="w-full overflow-x-auto overscroll-x-contain">
             <div
               style={{
-                minWidth: TASK_COLUMN_WIDTH + daysToShow * DAY_WIDTH,
+                minWidth: taskColumnWidth + daysToShow * dayWidth,
               }}
             >
               {/* Calendar header */}
               <div className="flex border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
                 <div
                   className="sticky left-0 z-20 shrink-0 border-r border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
-                  style={{ width: TASK_COLUMN_WIDTH }}
+                  style={{ width: taskColumnWidth }}
                 >
                   Task
                 </div>
@@ -606,7 +616,7 @@ function ProjectTimelineContent() {
                         className={`flex h-14 shrink-0 flex-col items-center justify-center border-r border-slate-100 dark:border-slate-700 ${
                           isToday ? "bg-indigo-50 dark:bg-indigo-950/50" : ""
                         }`}
-                        style={{ width: DAY_WIDTH }}
+                        style={{ width: dayWidth }}
                       >
                         <span className="text-[10px] text-slate-400 dark:text-slate-500">
                           {date.toLocaleDateString("en", {
@@ -654,8 +664,8 @@ function ProjectTimelineContent() {
                     {/* Task information */}
                     <button
                       onClick={() => setSelectedTaskId(task.id)}
-                      className="sticky left-0 z-10 flex h-20 shrink-0 flex-col justify-center gap-2 border-r border-slate-200 bg-white px-5 text-left transition-colors hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-indigo-950/30"
-                      style={{ width: TASK_COLUMN_WIDTH }}
+                      className="sticky left-0 z-10 flex h-20 shrink-0 flex-col justify-center gap-1.5 border-r border-slate-200 bg-white px-2 text-left transition-colors hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-indigo-950/30 sm:gap-2 sm:px-5"
+                      style={{ width: taskColumnWidth }}
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -665,7 +675,7 @@ function ProjectTimelineContent() {
                           )}`}
                         />
 
-                        <span className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                        <span className="min-w-0 truncate text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm">
                           {task.title}
                         </span>
                       </div>
@@ -687,10 +697,10 @@ function ProjectTimelineContent() {
                     <div
                       className="relative h-20 shrink-0"
                       style={{
-                        width: daysToShow * DAY_WIDTH,
+                        width: daysToShow * dayWidth,
                         backgroundImage:
                           "linear-gradient(to right, var(--timeline-grid) 1px, transparent 1px)",
-                        backgroundSize: `${DAY_WIDTH}px 100%`,
+                        backgroundSize: `${dayWidth}px 100%`,
                       }}
                     >
                       {renderTaskBar(task)}
