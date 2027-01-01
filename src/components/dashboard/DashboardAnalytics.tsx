@@ -654,7 +654,6 @@ export default function DashboardAnalytics() {
           className="mt-5 flex items-center justify-center gap-2 rounded-xl border border-slate-200 py-3 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-500 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400"
         >
           View all projects
-          <ArrowUpRight size={16} />
         </Link>
       </div>
     </section>

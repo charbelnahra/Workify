@@ -47,9 +47,9 @@ export default function RegisterPage() {
   return (
     <main className="flex min-h-screen flex-col bg-[#F5F6FA] transition-colors duration-200 lg:flex-row dark:bg-slate-950">
       {/* Left branding section */}
-      <section className="relative flex w-full flex-col gap-7 overflow-hidden bg-[#202C45] p-8 text-white sm:p-10 lg:w-1/2 lg:p-12">
+      <section className="relative flex w-full flex-col gap-7 overflow-hidden bg-[#202C45] p-8 text-white sm:p-10 lg:w-1/2 lg:justify-center lg:p-12">
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white">
+          <div className="flex h-11 w-11 items-center justify-center">
             <Image
               src="/favicon.svg"
               alt="Workify logo"

@@ -377,7 +377,7 @@ function MyProjectsContent() {
       {/* PAGE INTRO */}
       <section className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
+          <h2 className="text-2xl font-bold tracking-tight text-[#202C45] dark:text-slate-100">
             My Projects
           </h2>
 

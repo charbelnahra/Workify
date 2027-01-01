@@ -400,9 +400,9 @@ export default function NotificationsPage() {
           {/* BACK BUTTON - RIGHT */}
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#202C45] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#303F60] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="rounded-lg px-3 py-2 text-s font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
           >
-            <span className="hidden sm:inline">Go to Dashboard</span>
+            <span className="hidden sm:inline">Dashboard</span>
             <span className="sm:hidden">Dashboard</span>
           </Link>
         </div>

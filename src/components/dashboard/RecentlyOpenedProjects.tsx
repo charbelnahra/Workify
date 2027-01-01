@@ -436,7 +436,6 @@ export default function RecentlyOpenedProjects() {
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#385F71] transition hover:text-[#202C45] dark:text-indigo-400 dark:hover:text-indigo-300"
             >
               View all projects
-              <ArrowUpRight size={15} />
             </Link>
           </div>
         </>
