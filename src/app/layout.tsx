@@ -4,8 +4,12 @@ import { WebSocketProvider } from "@/components/providers/WebSocketProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 
 export const metadata: Metadata = {
-  title: "Workify",
-  description: "Manage projects and tasks with your team.",
+  title: {
+    default: "Workify",
+    template: "%s | Workify",
+  },
+  description:
+    "Workify helps teams manage projects, tasks, and collaboration efficiently.",
   icons: {
     icon: "/favicon.svg",
   },

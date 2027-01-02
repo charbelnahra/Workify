@@ -1,0 +1,189 @@
+
+diff --git a/src/app/activity/page.tsx b/src/app/activity/page.tsx
+index f91aa52..beea815 100644
+--- a/src/app/activity/page.tsx
++++ b/src/app/activity/page.tsx
+@@ -1,7 +1,12 @@
++import type { Metadata } from "next";
+ import WorkspaceLayout from "@/components/dashboard/WorkspaceLayout";
+ import RecentActivity from "@/components/dashboard/RecentActivity";
+ import WeeklyActivity from "@/components/dashboard/WeeklyActivity";
+ 
++export const metadata: Metadata = {
++  title: "Activity",
++};
++
+ export default function ActivityPage() {
+   return (
+     <WorkspaceLayout>
+diff --git a/src/app/calendar/layout.tsx b/src/app/calendar/layout.tsx
+new file mode 100644
+index 0000000..49f577f
+--- /dev/null
++++ b/src/app/calendar/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Calendar",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/dashboard/layout.tsx b/src/app/dashboard/layout.tsx
+new file mode 100644
+index 0000000..cb568e4
+--- /dev/null
++++ b/src/app/dashboard/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Dashboard",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index 41407e5..91e37a3 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -4,7 +4,10 @@ import { WebSocketProvider } from "@/components/providers/WebSocketProvider";
+ import { ThemeProvider } from "@/components/providers/ThemeProvider";
+ 
+ export const metadata: Metadata = {
+-  title: "Workify",
++  title: {
++    default: "Workify",
++    template: "%s | Workify",
++  },
+   description: "Manage projects and tasks with your team.",
+   icons: {
+     icon: "/favicon.svg",
+diff --git a/src/app/login/layout.tsx b/src/app/login/layout.tsx
+new file mode 100644
+index 0000000..26eea6a
+--- /dev/null
++++ b/src/app/login/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Log In",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/my-projects/layout.tsx b/src/app/my-projects/layout.tsx
+new file mode 100644
+index 0000000..d9084a3
+--- /dev/null
++++ b/src/app/my-projects/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "My Projects",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/my-tasks/page.tsx b/src/app/my-tasks/page.tsx
+index 3f4b568..5ee86a8 100644
+--- a/src/app/my-tasks/page.tsx
++++ b/src/app/my-tasks/page.tsx
+@@ -1,7 +1,12 @@
++import type { Metadata } from "next";
+ import WorkspaceLayout from "@/components/dashboard/WorkspaceLayout";
+ import MyTasksOverview from "@/components/dashboard/MyTasksOverview";
+ import MyPriorityTasks from "@/components/dashboard/MyPriorityTasks";
+ 
++export const metadata: Metadata = {
++  title: "My Tasks",
++};
++
+ export default function MyTasksPage() {
+   return (
+     <WorkspaceLayout>
+diff --git a/src/app/notifications/layout.tsx b/src/app/notifications/layout.tsx
+new file mode 100644
+index 0000000..29341c2
+--- /dev/null
++++ b/src/app/notifications/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Notifications",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/profile/layout.tsx b/src/app/profile/layout.tsx
+new file mode 100644
+index 0000000..77a12eb
+--- /dev/null
++++ b/src/app/profile/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Profile",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/projects/[projectId]/layout.tsx b/src/app/projects/[projectId]/layout.tsx
+new file mode 100644
+index 0000000..81ae0c3
+--- /dev/null
++++ b/src/app/projects/[projectId]/layout.tsx
+@@ -0,0 +1,12 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: {
++    default: "Project Board",
++    template: "%s | Workify",
++  },
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/projects/[projectId]/timeline/layout.tsx b/src/app/projects/[projectId]/timeline/layout.tsx
+new file mode 100644
+index 0000000..3efae74
+--- /dev/null
++++ b/src/app/projects/[projectId]/timeline/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Project Timeline",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}
+diff --git a/src/app/register/layout.tsx b/src/app/register/layout.tsx
+new file mode 100644
+index 0000000..44d6dfc
+--- /dev/null
++++ b/src/app/register/layout.tsx
+@@ -0,0 +1,9 @@
++import type { Metadata } from "next";
++
++export const metadata: Metadata = {
++  title: "Create Account",
++};
++
++export default function Layout({ children }: { children: React.ReactNode }) {
++  return children;
++}

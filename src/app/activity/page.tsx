@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import WorkspaceLayout from "@/components/dashboard/WorkspaceLayout";
 import RecentActivity from "@/components/dashboard/RecentActivity";
 import WeeklyActivity from "@/components/dashboard/WeeklyActivity";
+
+export const metadata: Metadata = {
+  title: "Activity",
+};
 
 export default function ActivityPage() {
   return (
